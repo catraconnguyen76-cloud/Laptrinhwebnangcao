@@ -248,12 +248,12 @@ IF NOT EXISTS (SELECT 1 FROM dbo.Users)
 BEGIN
     SET IDENTITY_INSERT dbo.Users ON;
     INSERT INTO dbo.Users (Id, FullName, Email, Phone, PasswordHash, Role, AvatarUrl, Specialization, IsActive, CreatedAt) VALUES
-    (1, N'Nguyễn Quản Trị',    N'admin@petcarehub.vn',    N'0901000001', @PasswordHash, N'Admin',    N'/images/logo.svg',             N'Quản trị hệ thống PetCare Hub',                 1, DATEADD(DAY, -60, @Now)),
-    (2, N'BS. Trần Quang Minh', N'bs.minh@petcarehub.vn',  N'0901000002', @PasswordHash, N'Staff',    N'/images/staff-vet-1.jpg',      N'Bác sĩ thú y - Nội khoa & Tiêm phòng',          1, DATEADD(DAY, -55, @Now)),
-    (3, N'Lê Thị Ngọc Lan',     N'spa.lan@petcarehub.vn',  N'0901000003', @PasswordHash, N'Staff',    N'/images/staff-groomer.jpg',    N'Chuyên viên Grooming & Spa',                    1, DATEADD(DAY, -50, @Now)),
-    (4, N'BS. Phạm Gia Hùng',   N'bs.hung@petcarehub.vn',  N'0901000004', @PasswordHash, N'Staff',    N'/images/staff-vet-2.jpg',      N'Bác sĩ thú y - Ngoại khoa & Dinh dưỡng',        1, DATEADD(DAY, -45, @Now)),
-    (5, N'Đặng Thái Nguyên',    N'khachhang@petcarehub.vn',N'0909123456', @PasswordHash, N'Customer', N'/images/pet-corgi.jpg',        NULL,                                             1, DATEADD(DAY, -30, @Now)),
-    (6, N'Nguyễn Minh Hòa',     N'hoa.nguyen@petcarehub.vn',N'0909654321',@PasswordHash, N'Customer', N'/images/pet-poodle.jpg',       NULL,                                             1, DATEADD(DAY, -25, @Now));
+    (1, N'Đặng Thái Nguyên',     N'admin@petcarehub.vn',    N'0901000001', @PasswordHash, N'Admin',    N'/images/logo.svg',             N'Quản trị hệ thống PetCare Hub',                 1, DATEADD(DAY, -60, @Now)),
+    (2, N'BS. Trần Đình Nguyên', N'bs.minh@petcarehub.vn',  N'0901000002', @PasswordHash, N'Staff',    N'/images/staff-vet-1.jpg',      N'Bác sĩ thú y - Nội khoa & Tiêm phòng',          1, DATEADD(DAY, -55, @Now)),
+    (3, N'Lê Thị Ngọc Lan',      N'spa.lan@petcarehub.vn',  N'0901000003', @PasswordHash, N'Staff',    N'/images/staff-groomer.jpg',    N'Chuyên viên Grooming & Spa',                    1, DATEADD(DAY, -50, @Now)),
+    (4, N'BS. Phạm Gia Hùng',    N'bs.hung@petcarehub.vn',  N'0901000004', @PasswordHash, N'Staff',    N'/images/staff-vet-2.jpg',      N'Bác sĩ thú y - Ngoại khoa & Dinh dưỡng',        1, DATEADD(DAY, -45, @Now)),
+    (5, N'Đặng Thái Nguyên',     N'khachhang@petcarehub.vn',N'0909123456', @PasswordHash, N'Customer', N'/images/pet-corgi.jpg',        NULL,                                             1, DATEADD(DAY, -30, @Now)),
+    (6, N'Trần Đình Nguyên',     N'hoa.nguyen@petcarehub.vn',N'0909654321',@PasswordHash, N'Customer', N'/images/pet-poodle.jpg',       NULL,                                             1, DATEADD(DAY, -25, @Now));
     SET IDENTITY_INSERT dbo.Users OFF;
 END
 GO

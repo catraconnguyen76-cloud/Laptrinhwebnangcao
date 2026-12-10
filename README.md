@@ -1,6 +1,6 @@
 # PetCare Hub — Hệ thống Đặt lịch & Quản lý Chăm sóc Thú cưng
 
-**PetCare Hub** là ứng dụng web hoàn chỉnh xây dựng trên **ASP.NET Core .NET 10** theo kiến trúc tách biệt **Backend RESTful API (`PetCareHub.Api`)** và **Frontend MVC (`PetCareHub.AppWeb`)**, phục vụ đặt lịch chăm sóc thú cưng (Tắm & Grooming, Khám & Điều trị Thú y, Tiêm phòng & Xét nghiệm, Khách sạn Thú cưng, Spa & Huấn luyện) cùng hồ sơ sức khỏe và bảng điều khiển quản trị.
+**PetCare Hub** là đồ án nhóm (**Đặng Thái Nguyên & Trần Đình Nguyên**) xây dựng trên **ASP.NET Core .NET 10** theo kiến trúc tách biệt **Backend RESTful API (`PetCareHub.Api`)** và **Frontend MVC (`PetCareHub.AppWeb`)**, phục vụ đặt lịch chăm sóc thú cưng (Tắm & Grooming, Khám & Điều trị Thú y, Tiêm phòng & Xét nghiệm, Khách sạn Thú cưng, Spa & Huấn luyện) cùng hồ sơ sức khỏe, bảng điều khiển quản trị và Machine Learning (`ML.NET`).
 
 ---
 
@@ -96,12 +96,12 @@ Trang `/Account/Login` hỗ trợ **nút đăng nhập nhanh 1-click** cho 3 vai
 
 | Vai trò | Họ tên | Email | Quyền hạn |
 |---|---|---|---|
-| **Admin** | Nguyễn Quản Trị | `admin@petcarehub.vn` | Toàn quyền quản trị (Dashboard, Lịch hẹn, Dịch vụ/Danh mục, Hồ sơ y tế, Phân quyền User) |
-| **Staff** | BS. Trần Quang Minh | `bs.minh@petcarehub.vn` | Dashboard, Xử lý lịch hẹn, Thêm/Sửa hồ sơ sức khỏe |
+| **Admin** | Đặng Thái Nguyên | `admin@petcarehub.vn` | Toàn quyền quản trị (Dashboard, Lịch hẹn, Dịch vụ/Danh mục, Hồ sơ y tế, Phân quyền User) |
+| **Staff** | BS. Trần Đình Nguyên | `bs.minh@petcarehub.vn` | Dashboard, Xử lý lịch hẹn, Thêm/Sửa hồ sơ sức khỏe |
 | **Staff** | Lê Thị Ngọc Lan | `spa.lan@petcarehub.vn` | Chuyên viên Grooming & Spa |
 | **Staff** | BS. Phạm Gia Hùng | `bs.hung@petcarehub.vn` | Bác sĩ thú y - Ngoại khoa & Dinh dưỡng |
 | **Customer** | Đặng Thái Nguyên | `khachhang@petcarehub.vn` | Quản lý thú cưng, Đặt lịch, Theo dõi/Đổi/Hủy lịch, Đánh giá |
-| **Customer** | Nguyễn Minh Hòa | `hoa.nguyen@petcarehub.vn` | Khách hàng mẫu |
+| **Customer** | Trần Đình Nguyên | `hoa.nguyen@petcarehub.vn` | Khách hàng mẫu |
 
 ---
 

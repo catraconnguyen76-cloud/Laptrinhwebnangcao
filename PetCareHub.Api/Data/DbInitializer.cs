@@ -21,7 +21,7 @@ public static class DbInitializer
         // 1. Users (6 users)
         var admin = new User
         {
-            FullName = "Nguyễn Quản Trị",
+            FullName = "Đặng Thái Nguyên",
             Email = "admin@petcarehub.vn",
             Phone = "0901000001",
             PasswordHash = passwordHash,
@@ -34,7 +34,7 @@ public static class DbInitializer
 
         var bsMinh = new User
         {
-            FullName = "BS. Trần Quang Minh",
+            FullName = "BS. Trần Đình Nguyên",
             Email = "bs.minh@petcarehub.vn",
             Phone = "0901000002",
             PasswordHash = passwordHash,
@@ -85,7 +85,7 @@ public static class DbInitializer
 
         var hoaNguyen = new User
         {
-            FullName = "Nguyễn Minh Hòa",
+            FullName = "Trần Đình Nguyên",
             Email = "hoa.nguyen@petcarehub.vn",
             Phone = "0909654321",
             PasswordHash = passwordHash,
