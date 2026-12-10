@@ -1,0 +1,326 @@
+@model AdminAiInsightsViewModel
+@{
+    ViewData["Title"] = "Trí tuệ nhân tạo (ML.NET)";
+    var st = Model.Status;
+}
+
+<div class="pch-container pch-admin-shell">
+    <partial name="_AdminNav" />
+
+    <div>
+        <div class="pch-section-header" style="margin-bottom: 20px;">
+            <div>
+                <h1 class="pch-section-title" style="font-size: 1.65rem;">Trí Tuệ Nhân Tạo — ML.NET (C#)</h1>
+                <p class="pch-section-sub">
+                    @(st is not null
+                        ? $"{st.Engine} • Huấn luyện lần cuối: {st.TrainedAt.ToLocalTime():dd/MM/yyyy HH:mm:ss}"
+                        : "Giám sát mô hình học máy, phân tích cảm xúc đánh giá & thử nghiệm trực tiếp")
+                </p>
+            </div>
+            <form method="post" action="/Admin/RetrainMl">
+                <button type="submit" class="pch-btn pch-btn-primary pch-btn-sm" id="btnRetrainMl">
+                    🔄 Huấn luyện lại mô hình (Retrain)
+                </button>
+            </form>
+        </div>
+
+        @if (!string.IsNullOrWhiteSpace(Model.ErrorMessage))
+        {
+            <div class="pch-alert pch-alert-danger">@Model.ErrorMessage</div>
+        }
+
+        @if (st is not null)
+        {
+            <!-- 3 Model Metric Cards -->
+            <div class="pch-grid-3" style="gap: 18px; margin-bottom: 24px;">
+                @foreach (var m in st.Models)
+                {
+                    var accPct = UiHelpers.ToPercentNumber(m.Accuracy);
+                    <div class="pch-card" style="display:flex; flex-direction:column; gap:10px;">
+                        <div style="display:flex; justify-content:space-between; align-items:start; gap:8px;">
+                            <h2 style="margin:0; font-size:1.08rem; font-weight:800;">@m.Name</h2>
+                            <span class="pch-badge pch-badge-secondary">@m.TrainingSamples mẫu</span>
+                        </div>
+                        <div style="font-size:0.84rem; color:var(--pch-text-muted);">
+                            Thuật toán: <strong>@m.Algorithm</strong>
+                        </div>
+                        <div style="font-size:0.8rem;">
+                            File mô hình: <code>@m.ModelFile</code>
+                        </div>
+
+                        <div>
+                            <div style="display:flex; justify-content:space-between; font-size:0.84rem; margin-bottom:4px;">
+                                <span>Accuracy</span>
+                                <strong>@UiHelpers.FormatPercent(m.Accuracy)</strong>
+                            </div>
+                            <div class="pch-progress-track">
+                                <div class="pch-progress-fill" style="width:@accPct.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture)%; background:var(--pch-primary);"></div>
+                            </div>
+                        </div>
+
+                        @if (m.MacroAccuracy.HasValue)
+                        {
+                            var macroPct = UiHelpers.ToPercentNumber(m.MacroAccuracy.Value);
+                            <div>
+                                <div style="display:flex; justify-content:space-between; font-size:0.84rem; margin-bottom:4px;">
+                                    <span>Macro Accuracy</span>
+                                    <strong>@UiHelpers.FormatPercent(m.MacroAccuracy.Value)</strong>
+                                </div>
+                                <div class="pch-progress-track">
+                                    <div class="pch-progress-fill" style="width:@macroPct.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture)%;"></div>
+                                </div>
+                            </div>
+                        }
+
+                        @if (m.F1Score.HasValue)
+                        {
+                            var f1Pct = UiHelpers.ToPercentNumber(m.F1Score.Value);
+                            <div>
+                                <div style="display:flex; justify-content:space-between; font-size:0.84rem; margin-bottom:4px;">
+                                    <span>F1-Score</span>
+                                    <strong>@UiHelpers.FormatPercent(m.F1Score.Value)</strong>
+                                </div>
+                                <div class="pch-progress-track">
+                                    <div class="pch-progress-fill" style="width:@f1Pct.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture)%; background:#2B6CB0;"></div>
+                                </div>
+                            </div>
+                        }
+                    </div>
+                }
+            </div>
+
+            <!-- Review Sentiment Summary -->
+            var rev = st.ReviewSentimentSummary;
+            var posPct = UiHelpers.ToPercentNumber(rev.PositiveRate);
+            <div class="pch-card" style="margin-bottom: 24px;">
+                <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:14px;">
+                    <div>
+                        <h2 style="margin:0; font-size:1.2rem; font-weight:800;">Phân Tích Cảm Xúc Đánh Giá Khách Hàng (ML.NET)</h2>
+                        <p style="margin:4px 0 0; font-size:0.86rem; color:var(--pch-text-muted);">
+                            Tổng @rev.TotalReviews đánh giá • @rev.PositiveCount Tích cực • @rev.NegativeCount Tiêu cực
+                        </p>
+                    </div>
+                    <span class="pch-badge pch-badge-secondary" style="font-size:0.9rem;">Tỷ lệ tích cực: @UiHelpers.FormatPercent(rev.PositiveRate)</span>
+                </div>
+
+                <div class="pch-progress-track" style="height:14px; margin-bottom:18px; background:var(--pch-danger-soft);">
+                    <div class="pch-progress-fill" style="width:@posPct.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture)%; background:var(--pch-secondary);"></div>
+                </div>
+
+                @if (!rev.AnalyzedReviews.Any())
+                {
+                    <p style="color:var(--pch-text-muted);">Chưa có đánh giá nào trong cơ sở dữ liệu.</p>
+                }
+                else
+                {
+                    <div class="pch-table-wrap">
+                        <table class="pch-table">
+                            <thead>
+                                <tr>
+                                    <th>Khách hàng</th>
+                                    <th>Dịch vụ</th>
+                                    <th>Số sao</th>
+                                    <th>Nội dung</th>
+                                    <th>Dự đoán ML.NET</th>
+                                    <th>Xác suất</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var r in rev.AnalyzedReviews)
+                                {
+                                    <tr>
+                                        <td><strong>@r.CustomerName</strong></td>
+                                        <td>@r.ServiceName</td>
+                                        <td style="color:#E59819; white-space:nowrap;">@string.Concat(Enumerable.Repeat("★", Math.Clamp(r.Rating, 1, 5)))</td>
+                                        <td style="max-width:300px;">@(string.IsNullOrWhiteSpace(r.Comment) ? "--" : r.Comment)</td>
+                                        <td>
+                                            <span class="pch-badge @(r.IsPositive ? "pch-badge-secondary" : "pch-badge-danger")">
+                                                @r.Sentiment
+                                            </span>
+                                        </td>
+                                        <td><strong>@UiHelpers.FormatPercent(r.Probability)</strong></td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+            </div>
+        }
+
+        <!-- Interactive Live ML.NET Test Playground -->
+        <div class="pch-grid-2" style="gap: 20px; align-items: start;">
+            <!-- Sentiment Playground -->
+            <div class="pch-card">
+                <h2 style="margin:0 0 8px; font-size:1.15rem; font-weight:800;">Thử Nghiệm Phân Tích Cảm Xúc (Live)</h2>
+                <p style="margin:0 0 14px; font-size:0.86rem; color:var(--pch-text-muted);">
+                    Gọi trực tiếp <code>POST /api/ml/predict-sentiment</code> trên mô hình <code>review_sentiment_model.zip</code>
+                </p>
+                <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:10px;">
+                    <button type="button" class="pch-chat-chip" onclick="fillSentimentSample('Bác sĩ khám rất nhẹ nhàng, bé nhà mình hết ngứa hẳn!')">Mẫu tích cực</button>
+                    <button type="button" class="pch-chat-chip" onclick="fillSentimentSample('Đợi quá lâu, nhân viên tư vấn thiếu nhiệt tình, dịch vụ tệ.')">Mẫu tiêu cực</button>
+                </div>
+                <div class="pch-form-group">
+                    <textarea id="pgSentimentText" class="pch-textarea" rows="3" placeholder="Nhập nhận xét tiếng Việt để kiểm tra cảm xúc...">Dịch vụ tắm spa rất thơm, bé cún rất thích và vui vẻ!</textarea>
+                </div>
+                <button type="button" id="btnPgSentiment" class="pch-btn pch-btn-primary pch-btn-sm" onclick="testPlaygroundSentiment()">
+                    Phân tích cảm xúc
+                </button>
+                <div id="pgSentimentResult" style="margin-top:14px;"></div>
+            </div>
+
+            <!-- Recommender Playground -->
+            <div class="pch-card">
+                <h2 style="margin:0 0 8px; font-size:1.15rem; font-weight:800;">Thử Nghiệm Gợi Ý Dịch Vụ (Live)</h2>
+                <p style="margin:0 0 14px; font-size:0.86rem; color:var(--pch-text-muted);">
+                    Gọi trực tiếp <code>POST /api/ml/recommend-services</code> trên mô hình <code>service_recommender_model.zip</code>
+                </p>
+                <div class="pch-form-group">
+                    <label class="pch-label">Chọn nhanh thú cưng từ DB (tùy chọn)</label>
+                    <select id="pgPetSelect" class="pch-select" onchange="onPlaygroundPetSelected()">
+                        <option value="">-- Nhập thông số thủ công --</option>
+                        @foreach (var pet in Model.Pets)
+                        {
+                            <option value="@pet.Id"
+                                    data-species="@pet.Species"
+                                    data-weight="@(pet.WeightKg?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "")"
+                                    data-notes="@(pet.MedicalNotes ?? "")">
+                                @pet.Name (@pet.Species — @pet.OwnerName)
+                            </option>
+                        }
+                    </select>
+                </div>
+                <div class="pch-grid-3" style="gap:10px;">
+                    <div class="pch-form-group">
+                        <label class="pch-label">Loài</label>
+                        <select id="pgSpecies" class="pch-select">
+                            <option value="Chó">Chó</option>
+                            <option value="Mèo">Mèo</option>
+                            <option value="Khác">Khác</option>
+                        </select>
+                    </div>
+                    <div class="pch-form-group">
+                        <label class="pch-label">Cân nặng (kg)</label>
+                        <input type="number" step="0.1" id="pgWeight" class="pch-input" value="5.5" />
+                    </div>
+                    <div class="pch-form-group">
+                        <label class="pch-label">Tuổi (tháng)</label>
+                        <input type="number" step="1" id="pgAge" class="pch-input" value="14" />
+                    </div>
+                </div>
+                <div class="pch-form-group">
+                    <label class="pch-label">Triệu chứng / Nhu cầu</label>
+                    <input type="text" id="pgNotes" class="pch-input" value="Bé bị ngứa da, rụng lông và hơi biếng ăn" />
+                </div>
+                <button type="button" id="btnPgRecommend" class="pch-btn pch-btn-secondary pch-btn-sm" onclick="testPlaygroundRecommend()">
+                    Dự đoán dịch vụ
+                </button>
+                <div id="pgRecommendResult" style="margin-top:14px;"></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+function fillSentimentSample(text) {
+    document.getElementById('pgSentimentText').value = text;
+}
+
+function onPlaygroundPetSelected() {
+    const sel = document.getElementById('pgPetSelect');
+    const opt = sel.options[sel.selectedIndex];
+    if (!opt || !opt.value) return;
+    document.getElementById('pgSpecies').value = opt.getAttribute('data-species') || 'Chó';
+    const w = opt.getAttribute('data-weight');
+    if (w) document.getElementById('pgWeight').value = w;
+    const n = opt.getAttribute('data-notes');
+    if (n) document.getElementById('pgNotes').value = n;
+}
+
+async function testPlaygroundSentiment() {
+    const text = document.getElementById('pgSentimentText').value.trim();
+    const out = document.getElementById('pgSentimentResult');
+    if (!text) return;
+
+    const btn = document.getElementById('btnPgSentiment');
+    btn.disabled = true;
+    try {
+        const resp = await fetch(`${PetCareUI.getApiBaseUrl()}/api/ml/predict-sentiment`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ text })
+        });
+        if (!resp.ok) {
+            out.innerHTML = `<div class="pch-alert pch-alert-danger">${PetCareUI.escapeHtml(await PetCareUI.extractError(resp))}</div>`;
+            return;
+        }
+        const data = await resp.json();
+        out.innerHTML = `
+            <div class="pch-ai-box" style="padding:14px;">
+                <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+                    <span class="pch-badge ${data.isPositive ? 'pch-badge-secondary' : 'pch-badge-danger'}">${PetCareUI.escapeHtml(data.sentiment)}</span>
+                    <strong>Xác suất: ${PetCareUI.formatPercent(data.probability)}</strong>
+                </div>
+                <div style="font-size:0.82rem; color:var(--pch-text-muted); margin-top:6px;">
+                    Raw Score: ${Number(data.score || 0).toFixed(3)}
+                </div>
+            </div>`;
+    } catch (_) {
+        out.innerHTML = '<div class="pch-alert pch-alert-danger">Không thể kết nối API ML.NET.</div>';
+    } finally {
+        btn.disabled = false;
+    }
+}
+
+async function testPlaygroundRecommend() {
+    const petIdVal = document.getElementById('pgPetSelect').value;
+    const species = document.getElementById('pgSpecies').value;
+    const weightVal = document.getElementById('pgWeight').value;
+    const ageVal = document.getElementById('pgAge').value;
+    const notes = document.getElementById('pgNotes').value.trim();
+    const out = document.getElementById('pgRecommendResult');
+
+    const btn = document.getElementById('btnPgRecommend');
+    btn.disabled = true;
+    try {
+        const resp = await fetch(`${PetCareUI.getApiBaseUrl()}/api/ml/recommend-services`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                petId: petIdVal ? Number(petIdVal) : null,
+                species,
+                weightKg: weightVal ? Number(weightVal) : null,
+                ageMonths: ageVal ? Number(ageVal) : null,
+                notes: notes || null
+            })
+        });
+        if (!resp.ok) {
+            out.innerHTML = `<div class="pch-alert pch-alert-danger">${PetCareUI.escapeHtml(await PetCareUI.extractError(resp))}</div>`;
+            return;
+        }
+        const data = await resp.json();
+        const recs = Array.isArray(data.recommendations) ? data.recommendations.slice(0, 3) : [];
+        out.innerHTML = `
+            <div class="pch-ai-box" style="padding:14px;">
+                <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-bottom:6px;">
+                    <span class="pch-badge pch-badge-primary">${PetCareUI.escapeHtml(data.predictedCategoryName || data.predictedCategorySlug)}</span>
+                    <span class="pch-badge pch-badge-secondary">Độ tin cậy: ${PetCareUI.formatPercent(data.confidence)}</span>
+                </div>
+                <div style="font-size:0.84rem; color:var(--pch-text-muted); margin-bottom:10px;">${PetCareUI.escapeHtml(data.explanation || '')}</div>
+                <div style="display:flex; flex-direction:column; gap:6px;">
+                    ${recs.map(r => `
+                        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; padding:8px 10px; background:#fff; border-radius:10px; border:1px solid var(--pch-border);">
+                            <span style="font-weight:700; font-size:0.86rem;">${PetCareUI.escapeHtml(r.name)}</span>
+                            <span style="color:var(--pch-primary); font-weight:800; font-size:0.86rem; white-space:nowrap;">${PetCareUI.formatCurrency(r.price)}</span>
+                        </div>`).join('')}
+                </div>
+            </div>`;
+    } catch (_) {
+        out.innerHTML = '<div class="pch-alert pch-alert-danger">Không thể kết nối API ML.NET.</div>';
+    } finally {
+        btn.disabled = false;
+    }
+}
+</script>
+}

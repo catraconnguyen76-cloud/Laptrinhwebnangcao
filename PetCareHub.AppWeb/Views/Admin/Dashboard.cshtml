@@ -1,0 +1,251 @@
+@model AdminDashboardViewModel
+@{
+    ViewData["Title"] = "Bảng điều khiển Quản trị";
+    var s = Model.Summary;
+    var maxRev = s.RevenueByDay.Any() ? Math.Max(s.RevenueByDay.Max(d => d.Revenue), 1m) : 1m;
+    var totalStatusCount = Math.Max(s.StatusBreakdown.Sum(x => x.Count), 1);
+}
+
+<div class="pch-container pch-admin-shell">
+    <partial name="_AdminNav" />
+
+    <div>
+        <div class="pch-section-header" style="margin-bottom: 20px;">
+            <div>
+                <h1 class="pch-section-title" style="font-size: 1.65rem;">Bảng Điều Khiển Quản Trị</h1>
+                <p class="pch-section-sub">Theo dõi doanh thu, lịch hẹn, dịch vụ nổi bật và nhắc tiêm phòng</p>
+            </div>
+            <a href="/Admin/Appointments" class="pch-btn pch-btn-primary pch-btn-sm">Xử lý lịch hẹn</a>
+        </div>
+
+        <!-- KPI Cards -->
+        <div class="pch-grid-3" style="gap: 16px; margin-bottom: 24px;">
+            <div class="pch-card pch-kpi-card">
+                <div class="pch-stat-label">Tổng doanh thu (Hoàn thành)</div>
+                <div class="pch-stat-value" style="color: var(--pch-primary); font-size: 1.6rem;">@UiHelpers.FormatVnd(s.TotalRevenue)</div>
+            </div>
+            <div class="pch-card pch-kpi-card">
+                <div class="pch-stat-label">Lịch hẹn hôm nay</div>
+                <div class="pch-stat-value">@s.TodayAppointments</div>
+            </div>
+            <div class="pch-card pch-kpi-card">
+                <div class="pch-stat-label">Đang chờ xác nhận</div>
+                <div class="pch-stat-value" style="color: var(--pch-warning);">@s.PendingAppointments</div>
+            </div>
+            <div class="pch-card pch-kpi-card">
+                <div class="pch-stat-label">Tổng thú cưng</div>
+                <div class="pch-stat-value">@s.TotalPets</div>
+            </div>
+            <div class="pch-card pch-kpi-card">
+                <div class="pch-stat-label">Khách hàng</div>
+                <div class="pch-stat-value">@s.TotalCustomers</div>
+            </div>
+            <div class="pch-card pch-kpi-card">
+                <div class="pch-stat-label">Đánh giá trung bình</div>
+                <div class="pch-stat-value" style="color: #D9822B;">★ @s.AverageRating.ToString("0.0")</div>
+            </div>
+        </div>
+
+        <!-- Charts Row -->
+        <div class="pch-grid-2" style="gap: 20px; margin-bottom: 24px; align-items: stretch;">
+            <!-- 7-Day Revenue SVG Chart -->
+            <div class="pch-card">
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
+                    <h2 style="margin:0; font-size:1.15rem; font-weight:800;">Doanh thu 7 ngày gần nhất</h2>
+                    <span class="pch-badge pch-badge-secondary">Đơn vị: VNĐ</span>
+                </div>
+                @if (!s.RevenueByDay.Any())
+                {
+                    <p style="color: var(--pch-text-muted);">Chưa có dữ liệu doanh thu 7 ngày.</p>
+                }
+                else
+                {
+                    var count = s.RevenueByDay.Count;
+                    var svgW = 520;
+                    var svgH = 220;
+                    var padLeft = 18;
+                    var padRight = 18;
+                    var padTop = 26;
+                    var padBottom = 38;
+                    var chartW = svgW - padLeft - padRight;
+                    var chartH = svgH - padTop - padBottom;
+                    var step = chartW / (double)Math.Max(count, 1);
+                    var barW = Math.Min(40, step * 0.54);
+
+                    <div style="width:100%; overflow-x:auto;">
+                        <svg viewBox="0 0 @svgW @svgH" style="width:100%; height:auto; display:block;" role="img" aria-label="Biểu đồ doanh thu 7 ngày">
+                            <line x1="@padLeft" y1="@(padTop + chartH)" x2="@(svgW - padRight)" y2="@(padTop + chartH)" stroke="#EFE5DA" stroke-width="1.5" />
+                            <line x1="@padLeft" y1="@(padTop + chartH / 2)" x2="@(svgW - padRight)" y2="@(padTop + chartH / 2)" stroke="#EFE5DA" stroke-dasharray="4 4" stroke-width="1" />
+                            @for (int i = 0; i < count; i++)
+                            {
+                                var item = s.RevenueByDay[i];
+                                var ratio = (double)(item.Revenue / maxRev);
+                                var h = Math.Max(4, ratio * chartH);
+                                var cx = padLeft + step * i + step / 2.0;
+                                var x = cx - barW / 2.0;
+                                var y = padTop + chartH - h;
+                                var fill = item.Revenue > 0 ? "#E86A33" : "#E5D8CB";
+                                var revShort = item.Revenue >= 1000000
+                                    ? $"{(item.Revenue / 1000000m):0.#}M"
+                                    : (item.Revenue >= 1000 ? $"{(item.Revenue / 1000m):0}k" : "0");
+                                <g>
+                                    <rect x="@x.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)"
+                                          y="@y.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)"
+                                          width="@barW.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)"
+                                          height="@h.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)"
+                                          rx="8" fill="@fill" />
+                                    <text x="@cx.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)"
+                                          y="@((y - 6).ToString("0.##", System.Globalization.CultureInfo.InvariantCulture))"
+                                          text-anchor="middle" font-size="11" font-weight="700" fill="#6E625B">@revShort</text>
+                                    <text x="@cx.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)"
+                                          y="@((padTop + chartH + 18).ToString("0.##", System.Globalization.CultureInfo.InvariantCulture))"
+                                          text-anchor="middle" font-size="11" font-weight="600" fill="#2A2421">@item.Label</text>
+                                    <text x="@cx.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)"
+                                          y="@((padTop + chartH + 32).ToString("0.##", System.Globalization.CultureInfo.InvariantCulture))"
+                                          text-anchor="middle" font-size="10" fill="#6E625B">@item.AppointmentCount lịch</text>
+                                </g>
+                            }
+                        </svg>
+                    </div>
+                }
+            </div>
+
+            <!-- Status Breakdown -->
+            <div class="pch-card">
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
+                    <h2 style="margin:0; font-size:1.15rem; font-weight:800;">Phân bổ trạng thái lịch hẹn</h2>
+                    <span class="pch-badge pch-badge-muted">Tổng: @s.StatusBreakdown.Sum(x => x.Count)</span>
+                </div>
+                @if (!s.StatusBreakdown.Any())
+                {
+                    <p style="color: var(--pch-text-muted);">Chưa có dữ liệu lịch hẹn.</p>
+                }
+                else
+                {
+                    <div style="display:flex; flex-direction:column; gap:12px;">
+                        @foreach (var st in s.StatusBreakdown)
+                        {
+                            var pct = Math.Round((double)st.Count * 100.0 / totalStatusCount, 1);
+                            var barColor = st.Status switch
+                            {
+                                "Completed" => "#1E6F5C",
+                                "Pending" => "#D9822B",
+                                "Confirmed" => "#2B6CB0",
+                                "InProgress" => "#E86A33",
+                                "Cancelled" => "#C93B3B",
+                                _ => "#8C8078"
+                            };
+                            <div>
+                                <div style="display:flex; justify-content:space-between; font-size:0.88rem; margin-bottom:5px;">
+                                    <span style="font-weight:700;">@UiHelpers.StatusLabel(st.Status)</span>
+                                    <span style="color:var(--pch-text-muted);">@st.Count lịch (@pct.ToString("0.#")%)</span>
+                                </div>
+                                <div style="height:10px; background:var(--pch-surface-muted); border-radius:999px; overflow:hidden;">
+                                    <div style="width:@pct.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)%; height:100%; background:@barColor; border-radius:999px;"></div>
+                                </div>
+                            </div>
+                        }
+                    </div>
+                }
+            </div>
+        </div>
+
+        <!-- Top Services & Upcoming Reminders -->
+        <div class="pch-grid-2" style="gap: 20px; margin-bottom: 24px; align-items: start;">
+            <div class="pch-card">
+                <h2 style="margin:0 0 14px; font-size:1.15rem; font-weight:800;">Dịch vụ phổ biến nhất</h2>
+                @if (!s.TopServices.Any())
+                {
+                    <p style="color: var(--pch-text-muted);">Chưa có thống kê dịch vụ.</p>
+                }
+                else
+                {
+                    <div style="display:flex; flex-direction:column; gap:10px;">
+                        @foreach (var top in s.TopServices)
+                        {
+                            <div style="display:flex; justify-content:space-between; align-items:center; gap:12px; padding:10px 12px; background:var(--pch-surface-muted); border-radius:12px;">
+                                <div>
+                                    <div style="font-weight:700; font-size:0.93rem;">@top.ServiceName</div>
+                                    <div style="font-size:0.82rem; color:var(--pch-text-muted);">@top.BookingCount lượt đặt</div>
+                                </div>
+                                <strong style="color:var(--pch-primary); white-space:nowrap;">@UiHelpers.FormatVnd(top.TotalRevenue)</strong>
+                            </div>
+                        }
+                    </div>
+                }
+            </div>
+
+            <div class="pch-card">
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
+                    <h2 style="margin:0; font-size:1.15rem; font-weight:800;">Nhắc lịch tiêm phòng &amp; Tái khám</h2>
+                    <a href="/Admin/HealthRecords?upcomingOnly=true" style="font-size:0.86rem; color:var(--pch-primary); font-weight:700;">Xem tất cả →</a>
+                </div>
+                @if (!s.UpcomingReminders.Any())
+                {
+                    <p style="color: var(--pch-text-muted);">Không có lịch hẹn nhắc lại sắp tới.</p>
+                }
+                else
+                {
+                    <div style="display:flex; flex-direction:column; gap:10px;">
+                        @foreach (var rem in s.UpcomingReminders)
+                        {
+                            <div style="padding:10px 12px; border:1px solid var(--pch-border); border-radius:12px;">
+                                <div style="display:flex; justify-content:space-between; gap:8px; flex-wrap:wrap;">
+                                    <strong>@rem.PetName (@rem.PetSpecies)</strong>
+                                    @if (rem.NextDueDate.HasValue)
+                                    {
+                                        <span class="pch-badge pch-badge-warning">Hạn: @rem.NextDueDate.Value.ToString("dd/MM/yyyy")</span>
+                                    }
+                                </div>
+                                <div style="font-size:0.88rem; margin-top:4px;">@rem.Title</div>
+                                <div style="font-size:0.8rem; color:var(--pch-text-muted);">Chủ nuôi: @rem.OwnerName</div>
+                            </div>
+                        }
+                    </div>
+                }
+            </div>
+        </div>
+
+        <!-- Recent Appointments -->
+        <div class="pch-card">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
+                <h2 style="margin:0; font-size:1.15rem; font-weight:800;">Lịch hẹn gần đây</h2>
+                <a href="/Admin/Appointments" style="font-size:0.88rem; color:var(--pch-primary); font-weight:700;">Quản lý chi tiết →</a>
+            </div>
+            @if (!s.RecentAppointments.Any())
+            {
+                <p style="color: var(--pch-text-muted);">Chưa có lịch hẹn nào.</p>
+            }
+            else
+            {
+                <div class="pch-table-wrap">
+                    <table class="pch-table">
+                        <thead>
+                            <tr>
+                                <th>Mã</th>
+                                <th>Khách hàng</th>
+                                <th>Thú cưng</th>
+                                <th>Ngày &amp; Giờ</th>
+                                <th>Tổng tiền</th>
+                                <th>Trạng thái</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var ap in s.RecentAppointments)
+                            {
+                                <tr>
+                                    <td><strong>@ap.BookingCode</strong></td>
+                                    <td>@ap.CustomerName</td>
+                                    <td>@ap.PetName (@ap.PetSpecies)</td>
+                                    <td>@ap.AppointmentDate.ToString("dd/MM/yyyy") • @ap.TimeSlot</td>
+                                    <td><strong>@UiHelpers.FormatVnd(ap.TotalPrice)</strong></td>
+                                    <td><span class="pch-badge @UiHelpers.StatusBadgeClass(ap.Status)">@UiHelpers.StatusLabel(ap.Status)</span></td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </div>
+    </div>
+</div>

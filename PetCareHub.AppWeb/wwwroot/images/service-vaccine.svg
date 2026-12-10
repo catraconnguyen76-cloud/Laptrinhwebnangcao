@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 160" fill="none">
+  <rect width="240" height="160" rx="20" fill="#E8EEF8"/>
+  <circle cx="182" cy="118" r="28" fill="#1E6F5C" fill-opacity="0.14"/>
+  <!-- Shield -->
+  <path d="M120 26l50 18v38c0 30-21 48-50 56-29-8-50-26-50-56V44l50-18z" fill="#FFFFFF" stroke="#1E6F5C" stroke-width="5"/>
+  <!-- Syringe icon -->
+  <path d="M104 96l32-32 10 10-32 32-10-10z" fill="#E86A33"/>
+  <path d="M136 64l10-10M141 49l10 10M98 102l-8 8" stroke="#1E6F5C" stroke-width="4" stroke-linecap="round"/>
+</svg>

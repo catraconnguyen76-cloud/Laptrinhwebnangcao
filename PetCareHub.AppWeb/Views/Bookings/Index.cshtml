@@ -1,0 +1,243 @@
+@model BookingsIndexViewModel
+@{
+    ViewData["Title"] = "Lịch hẹn của tôi";
+    var statuses = new[]
+    {
+        ("", "Tất cả"),
+        ("Pending", "Chờ xác nhận"),
+        ("Confirmed", "Đã xác nhận"),
+        ("InProgress", "Đang thực hiện"),
+        ("Completed", "Hoàn thành"),
+        ("Cancelled", "Đã hủy")
+    };
+}
+
+<div class="pch-container pch-section">
+    <div class="pch-section-header">
+        <div>
+            <h1 class="pch-section-title">Theo Dõi Lịch Hẹn</h1>
+            <p class="pch-section-sub">Xem trạng thái, đổi giờ hẹn, hủy lịch hoặc gửi đánh giá dịch vụ</p>
+        </div>
+        <a href="/Bookings/Create" class="pch-btn pch-btn-primary">+ Đặt lịch mới</a>
+    </div>
+
+    <div class="pch-card" style="margin-bottom:22px;">
+        <div class="pch-pills" style="margin-bottom:14px;">
+            @foreach (var (code, label) in statuses)
+            {
+                var isActive = (Model.StatusFilter ?? "") == code;
+                <a href="/Bookings?status=@code&search=@Model.Search" class="pch-pill @(isActive ? "active" : "")">@label</a>
+            }
+        </div>
+        <form method="get" action="/Bookings" style="display:flex; gap:10px; flex-wrap:wrap;">
+            <input type="hidden" name="status" value="@Model.StatusFilter" />
+            <input type="text" name="search" value="@Model.Search" class="pch-input" style="max-width:300px;" placeholder="Tìm mã đặt lịch hoặc tên bé..." />
+            <button type="submit" class="pch-btn pch-btn-secondary pch-btn-sm">Tìm kiếm</button>
+        </form>
+    </div>
+
+    @if (!Model.Appointments.Items.Any())
+    {
+        <div class="pch-card" style="text-align:center; padding:42px;">
+            <h3 style="margin-top:0;">Chưa có lịch hẹn nào</h3>
+            <p style="color:var(--pch-text-muted);">Bạn có thể đặt lịch chăm sóc cho thú cưng bất cứ lúc nào.</p>
+            <a href="/Bookings/Create" class="pch-btn pch-btn-primary">Đặt lịch ngay</a>
+        </div>
+    }
+    else
+    {
+        <div style="display:flex; flex-direction:column; gap:16px;">
+            @foreach (var ap in Model.Appointments.Items)
+            {
+                var firstServiceId = ap.Items.FirstOrDefault()?.ServiceId;
+                <div class="pch-card">
+                    <div style="display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:12px;">
+                        <div>
+                            <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+                                <strong style="font-size:1.1rem;">@ap.BookingCode</strong>
+                                <span class="pch-badge @UiHelpers.StatusBadgeClass(ap.Status)">@UiHelpers.StatusLabel(ap.Status)</span>
+                            </div>
+                            <div style="margin-top:6px; color:var(--pch-text-muted); font-size:0.92rem;">
+                                Thú cưng: <strong>@ap.PetName</strong> (@ap.PetSpecies) • Ngày: <strong>@ap.AppointmentDate.ToString("dd/MM/yyyy")</strong> lúc <strong>@ap.TimeSlot</strong> • Chuyên viên: <strong>@(ap.StaffName ?? "Chờ phân công")</strong>
+                            </div>
+                        </div>
+                        <div style="text-align:right;">
+                            <div class="pch-price">@UiHelpers.FormatVnd(ap.TotalPrice)</div>
+                            <small style="color:var(--pch-text-muted);">@ap.TotalDurationMinutes phút</small>
+                        </div>
+                    </div>
+
+                    <div style="margin:12px 0; padding:10px 14px; background:var(--pch-surface-muted); border-radius:10px; font-size:0.9rem;">
+                        <strong>Dịch vụ:</strong> @string.Join(", ", ap.Items.Select(i => i.ServiceName))
+                        @if (!string.IsNullOrWhiteSpace(ap.CustomerNotes))
+                        {
+                            <div style="margin-top:4px; color:var(--pch-text-muted);"><strong>Ghi chú của bạn:</strong> @ap.CustomerNotes</div>
+                        }
+                        @if (!string.IsNullOrWhiteSpace(ap.StaffNotes))
+                        {
+                            <div style="margin-top:4px; color:var(--pch-secondary-dark);"><strong>Phản hồi nhân viên:</strong> @ap.StaffNotes</div>
+                        }
+                    </div>
+
+                    <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                        @if (ap.Status is "Pending" or "Confirmed")
+                        {
+                            <button type="button" class="pch-btn pch-btn-outline pch-btn-sm"
+                                    onclick="openRescheduleModal(@ap.Id, '@ap.BookingCode', '@ap.AppointmentDate.ToString("yyyy-MM-dd")', '@ap.TimeSlot', '@(ap.StaffId?.ToString() ?? "")', '@Html.Raw(System.Text.Encodings.Web.JavaScriptEncoder.Default.Encode(ap.CustomerNotes ?? ""))')">
+                                Đổi lịch
+                            </button>
+                            <form method="post" action="/Bookings/Cancel" style="display:inline;" onsubmit="return confirm('Xác nhận hủy lịch hẹn @ap.BookingCode?');">
+                                <input type="hidden" name="id" value="@ap.Id" />
+                                <button type="submit" class="pch-btn pch-btn-danger pch-btn-sm">Hủy lịch</button>
+                            </form>
+                        }
+                        @if (ap.Status == "Completed" && !ap.HasReview)
+                        {
+                            <button type="button" class="pch-btn pch-btn-primary pch-btn-sm"
+                                    onclick="openReviewModal(@ap.Id, '@ap.BookingCode', @(firstServiceId?.ToString() ?? "null"))">
+                                Đánh giá ★
+                            </button>
+                        }
+                        @if (ap.HasReview)
+                        {
+                            <span class="pch-badge pch-badge-secondary">Đã đánh giá ✓</span>
+                        }
+                    </div>
+                </div>
+            }
+        </div>
+
+        @if (Model.Appointments.TotalPages > 1)
+        {
+            <div style="display:flex; justify-content:center; gap:8px; margin-top:24px; flex-wrap:wrap;">
+                @for (int p = 1; p <= Model.Appointments.TotalPages; p++)
+                {
+                    <a href="/Bookings?status=@Model.StatusFilter&search=@Model.Search&page=@p"
+                       class="pch-pill @(p == Model.Page ? "active" : "")">Trang @p</a>
+                }
+            </div>
+        }
+    }
+</div>
+
+<!-- Reschedule Modal -->
+<div class="pch-modal-backdrop" id="rescheduleModal">
+    <div class="pch-modal">
+        <div class="pch-modal-header">
+            <h3 style="margin:0;">Đổi lịch hẹn <span id="rescheduleCode"></span></h3>
+            <button type="button" class="pch-close-btn" onclick="PetCareUI.closeModal('rescheduleModal')">×</button>
+        </div>
+        <form method="post" action="/Bookings/Reschedule">
+            <input type="hidden" name="id" id="rescheduleId" />
+            <div class="pch-grid-2">
+                <div class="pch-form-group">
+                    <label class="pch-label">Ngày hẹn mới</label>
+                    <input type="date" name="appointmentDate" id="rescheduleDate" class="pch-input" min="@DateOnly.FromDateTime(DateTime.Today).ToString("yyyy-MM-dd")" required onchange="refreshRescheduleSlots()" />
+                </div>
+                <div class="pch-form-group">
+                    <label class="pch-label">Khung giờ mới</label>
+                    <select name="timeSlot" id="rescheduleSlot" class="pch-select">
+                        <option value="08:30">08:30</option>
+                        <option value="09:30">09:30</option>
+                        <option value="10:30">10:30</option>
+                        <option value="13:30">13:30</option>
+                        <option value="14:30">14:30</option>
+                        <option value="15:30">15:30</option>
+                        <option value="16:30">16:30</option>
+                    </select>
+                </div>
+            </div>
+            <div class="pch-form-group">
+                <label class="pch-label">Chuyên viên</label>
+                <select name="staffId" id="rescheduleStaff" class="pch-select" onchange="refreshRescheduleSlots()">
+                    <option value="">Tự động phân công</option>
+                    @foreach (var st in Model.StaffMembers)
+                    {
+                        <option value="@st.Id">@st.FullName</option>
+                    }
+                </select>
+            </div>
+            <div class="pch-form-group">
+                <label class="pch-label">Ghi chú</label>
+                <textarea name="customerNotes" id="rescheduleNotes" class="pch-textarea" rows="2"></textarea>
+            </div>
+            <div style="display:flex; justify-content:flex-end; gap:10px;">
+                <button type="button" class="pch-btn pch-btn-outline" onclick="PetCareUI.closeModal('rescheduleModal')">Đóng</button>
+                <button type="submit" class="pch-btn pch-btn-primary">Cập nhật lịch</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Review Modal -->
+<div class="pch-modal-backdrop" id="reviewModal">
+    <div class="pch-modal">
+        <div class="pch-modal-header">
+            <h3 style="margin:0;">Đánh giá lịch hẹn <span id="reviewCode"></span></h3>
+            <button type="button" class="pch-close-btn" onclick="PetCareUI.closeModal('reviewModal')">×</button>
+        </div>
+        <form method="post" action="/Bookings/Review">
+            <input type="hidden" name="appointmentId" id="reviewAppointmentId" />
+            <input type="hidden" name="serviceId" id="reviewServiceId" />
+            <div class="pch-form-group">
+                <label class="pch-label">Mức độ hài lòng</label>
+                <select name="rating" class="pch-select">
+                    <option value="5">★★★★★ (5 sao - Tuyệt vời)</option>
+                    <option value="4">★★★★☆ (4 sao - Rất tốt)</option>
+                    <option value="3">★★★☆☆ (3 sao - Bình thường)</option>
+                    <option value="2">★★☆☆☆ (2 sao - Cần cải thiện)</option>
+                    <option value="1">★☆☆☆☆ (1 sao - Chưa hài lòng)</option>
+                </select>
+            </div>
+            <div class="pch-form-group">
+                <label class="pch-label">Nhận xét của bạn</label>
+                <textarea name="comment" class="pch-textarea" rows="3" placeholder="Chia sẻ trải nghiệm chăm sóc thú cưng của bạn..."></textarea>
+            </div>
+            <div style="display:flex; justify-content:flex-end; gap:10px;">
+                <button type="button" class="pch-btn pch-btn-outline" onclick="PetCareUI.closeModal('reviewModal')">Đóng</button>
+                <button type="submit" class="pch-btn pch-btn-primary">Gửi đánh giá</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+function openRescheduleModal(id, code, date, slot, staffId, notes) {
+    document.getElementById('rescheduleId').value = id;
+    document.getElementById('rescheduleCode').textContent = code;
+    document.getElementById('rescheduleDate').value = date;
+    document.getElementById('rescheduleSlot').value = slot;
+    document.getElementById('rescheduleStaff').value = staffId;
+    document.getElementById('rescheduleNotes').value = notes;
+    PetCareUI.openModal('rescheduleModal');
+    refreshRescheduleSlots();
+}
+
+async function refreshRescheduleSlots() {
+    const date = document.getElementById('rescheduleDate').value;
+    const staffId = document.getElementById('rescheduleStaff').value;
+    const sel = document.getElementById('rescheduleSlot');
+    if (!date) return;
+    try {
+        let url = `${PetCareUI.getApiBaseUrl()}/api/appointments/available-slots?date=${encodeURIComponent(date)}`;
+        if (staffId) url += `&staffId=${encodeURIComponent(staffId)}`;
+        const resp = await fetch(url);
+        if (!resp.ok) return;
+        const slots = await resp.json();
+        const current = sel.value;
+        sel.innerHTML = slots.map(s => `<option value="${s.timeSlot}">${s.timeSlot} (${s.isAvailable ? 'Còn trống' : 'Đã kín'})</option>`).join('');
+        if (current) sel.value = current;
+    } catch (_) {
+        // Keep existing options if API check fails
+    }
+}
+
+function openReviewModal(id, code, serviceId) {
+    document.getElementById('reviewAppointmentId').value = id;
+    document.getElementById('reviewCode').textContent = code;
+    document.getElementById('reviewServiceId').value = serviceId || '';
+    PetCareUI.openModal('reviewModal');
+}
+</script>
+}

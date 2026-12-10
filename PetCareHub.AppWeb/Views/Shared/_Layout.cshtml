@@ -1,0 +1,135 @@
+@inject PetCareApiClient ApiClient
+@{
+    var currentUser = ApiClient.GetCurrentUser();
+    var jwtToken = ApiClient.GetToken() ?? string.Empty;
+    var apiBaseUrl = ApiClient.ApiBaseUrl;
+    var currentController = ViewContext.RouteData.Values["controller"]?.ToString() ?? "";
+    var currentAction = ViewContext.RouteData.Values["action"]?.ToString() ?? "";
+    var isStaffOrAdmin = currentUser is not null && (currentUser.Role == "Admin" || currentUser.Role == "Staff");
+}
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@(ViewData["Title"] != null ? ViewData["Title"] + " - PetCare Hub" : "PetCare Hub - Chăm sóc Thú cưng Toàn diện")</title>
+    <link rel="icon" type="image/svg+xml" href="~/images/logo.svg" />
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+</head>
+<body>
+    <header class="pch-navbar" id="pchNavbar">
+        <div class="pch-container pch-navbar-inner">
+            <a href="/" class="pch-brand">
+                <img src="~/images/logo.svg" alt="PetCare Hub Logo" />
+                <span>PetCare <span class="accent">Hub</span></span>
+            </a>
+
+            <button type="button" class="pch-hamburger" aria-label="Mở menu" onclick="PetCareUI.toggleMobileMenu()">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round">
+                    <line x1="3" y1="6" x2="21" y2="6" />
+                    <line x1="3" y1="12" x2="21" y2="12" />
+                    <line x1="3" y1="18" x2="21" y2="18" />
+                </svg>
+            </button>
+
+            <nav class="pch-nav-links">
+                <a href="/" class="pch-nav-link @(currentController == "Home" ? "active" : "")">Trang chủ</a>
+                <a href="/Services" class="pch-nav-link @(currentController == "Services" ? "active" : "")">Dịch vụ</a>
+                <a href="/Bookings/Create" class="pch-nav-link @(currentController == "Bookings" && currentAction == "Create" ? "active" : "")">Đặt lịch</a>
+                @if (currentUser is not null)
+                {
+                    <a href="/Pets" class="pch-nav-link @(currentController == "Pets" ? "active" : "")">Thú cưng</a>
+                    <a href="/Bookings" class="pch-nav-link @(currentController == "Bookings" && currentAction == "Index" ? "active" : "")">Lịch hẹn</a>
+                    @if (isStaffOrAdmin)
+                    {
+                        <a href="/Admin/Dashboard" class="pch-nav-link @(currentController == "Admin" ? "active" : "")">Quản trị</a>
+                    }
+                }
+            </nav>
+
+            <div class="pch-nav-actions">
+                @if (currentUser is null)
+                {
+                    <a href="/Account/Login" class="pch-btn pch-btn-outline pch-btn-sm">Đăng nhập</a>
+                    <a href="/Account/Register" class="pch-btn pch-btn-primary pch-btn-sm">Đăng ký</a>
+                }
+                else
+                {
+                    <a href="/Account/Profile" class="pch-btn pch-btn-outline pch-btn-sm">
+                        <span>@currentUser.FullName</span>
+                        <span class="pch-badge pch-badge-secondary">@currentUser.Role</span>
+                    </a>
+                    <form method="post" action="/Account/Logout" style="display:inline;">
+                        <button type="submit" class="pch-btn pch-btn-sm pch-btn-danger">Đăng xuất</button>
+                    </form>
+                }
+            </div>
+        </div>
+    </header>
+
+    <main>
+        <div class="pch-container" style="padding-top: 20px;">
+            @if (TempData["Success"] is string successMsg)
+            {
+                <div class="pch-alert pch-alert-success">@successMsg</div>
+            }
+            @if (TempData["Error"] is string errorMsg)
+            {
+                <div class="pch-alert pch-alert-danger">@errorMsg</div>
+            }
+            @if (TempData["Warning"] is string warnMsg)
+            {
+                <div class="pch-alert pch-alert-warning">@warnMsg</div>
+            }
+        </div>
+        @RenderBody()
+    </main>
+
+    <footer class="pch-footer">
+        <div class="pch-container">
+            <div class="pch-grid-3" style="gap: 32px;">
+                <div>
+                    <div class="pch-brand" style="color: #FFFBF5; margin-bottom: 12px;">
+                        <img src="~/images/logo.svg" alt="PetCare Hub" />
+                        <span>PetCare <span class="accent">Hub</span></span>
+                    </div>
+                    <p style="color: #C7B9AE; font-size: 0.92rem; margin: 0;">
+                        Nền tảng đặt lịch &amp; quản lý chăm sóc thú cưng toàn diện: Tắm Grooming, Khám Thú y, Tiêm phòng, Khách sạn &amp; Spa chuẩn 5 sao.
+                    </p>
+                </div>
+                <div>
+                    <h4 style="margin: 0 0 12px; color: #FFFBF5;">Liên kết nhanh</h4>
+                    <div style="display: flex; flex-direction: column; gap: 8px; font-size: 0.92rem;">
+                        <a href="/Services">Bảng giá dịch vụ</a>
+                        <a href="/Bookings/Create">Đặt lịch hẹn trực tuyến</a>
+                        <a href="/Pets">Hồ sơ sức khỏe thú cưng</a>
+                        <a href="@(apiBaseUrl)/swagger" target="_blank" rel="noopener">RESTful API Swagger Docs</a>
+                    </div>
+                </div>
+                <div>
+                    <h4 style="margin: 0 0 12px; color: #FFFBF5;">Thông tin phòng khám</h4>
+                    <p style="color: #C7B9AE; font-size: 0.92rem; margin: 0 0 6px;">128 Nguyễn Thị Minh Khai, Q.3, TP.HCM</p>
+                    <p style="color: #C7B9AE; font-size: 0.92rem; margin: 0 0 6px;">Hotline: 1900 6868 (08:00 - 18:00)</p>
+                    <p style="color: #C7B9AE; font-size: 0.92rem; margin: 0;">Email: cskh@petcarehub.vn</p>
+                </div>
+            </div>
+            <div style="border-top: 1px solid rgba(255,255,255,0.12); margin-top: 28px; padding-top: 18px; display:flex; justify-content:space-between; flex-wrap:wrap; gap:12px; font-size:0.85rem; color:#A89A8E;">
+                <span>© 2026 PetCare Hub — ASP.NET Core .NET 10 MVC + RESTful API</span>
+                <span>API Endpoint: <a href="@(apiBaseUrl)/api/health" target="_blank" rel="noopener">@apiBaseUrl</a></span>
+            </div>
+        </div>
+    </footer>
+
+    <partial name="_ChatWidget" />
+
+    <script>
+        window.PETCARE_CONFIG = {
+            apiBaseUrl: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(apiBaseUrl)),
+            jwtToken: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(jwtToken)),
+            isAuthenticated: @(currentUser is not null ? "true" : "false")
+        };
+    </script>
+    <script src="~/js/site.js" asp-append-version="true"></script>
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

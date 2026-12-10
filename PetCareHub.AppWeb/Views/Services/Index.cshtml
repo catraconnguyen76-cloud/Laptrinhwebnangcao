@@ -1,0 +1,104 @@
+@model ServicesIndexViewModel
+@{
+    ViewData["Title"] = "Danh mục Dịch vụ";
+}
+
+<div class="pch-container pch-section">
+    <div class="pch-section-header">
+        <div>
+            <h1 class="pch-section-title">Danh Mục Dịch Vụ Chăm Sóc</h1>
+            <p class="pch-section-sub">Tìm kiếm, lọc theo loại thú cưng và đặt lịch nhanh chóng</p>
+        </div>
+        <a href="/Bookings/Create" class="pch-btn pch-btn-primary">Đặt lịch ngay</a>
+    </div>
+
+    <div class="pch-card" style="margin-bottom: 24px;">
+        <form method="get" action="/Services" class="pch-filter-grid">
+            <div>
+                <label class="pch-label">Tìm kiếm dịch vụ</label>
+                <input type="text" name="search" value="@Model.Search" class="pch-input" placeholder="Nhập tên dịch vụ (vd: Tắm, Tiêm, Spa)..." />
+                @if (Model.CategoryId.HasValue)
+                {
+                    <input type="hidden" name="categoryId" value="@Model.CategoryId" />
+                }
+            </div>
+            <div>
+                <label class="pch-label">Đối tượng thú cưng</label>
+                <select name="petType" class="pch-select">
+                    <option value="">Tất cả</option>
+                    <option value="Dog" selected="@(Model.PetType == "Dog")">Dành cho Chó</option>
+                    <option value="Cat" selected="@(Model.PetType == "Cat")">Dành cho Mèo</option>
+                </select>
+            </div>
+            <div>
+                <label class="pch-label">Sắp xếp</label>
+                <select name="sort" class="pch-select">
+                    <option value="">Nổi bật nhất</option>
+                    <option value="price_asc" selected="@(Model.Sort == "price_asc")">Giá tăng dần</option>
+                    <option value="price_desc" selected="@(Model.Sort == "price_desc")">Giá giảm dần</option>
+                    <option value="duration" selected="@(Model.Sort == "duration")">Thời lượng</option>
+                    <option value="name" selected="@(Model.Sort == "name")">Tên A-Z</option>
+                </select>
+            </div>
+            <button type="submit" class="pch-btn pch-btn-secondary">Áp dụng</button>
+        </form>
+
+        <div class="pch-pills" style="margin-top: 16px;">
+            <a href="/Services?petType=@Model.PetType&search=@Model.Search&sort=@Model.Sort" class="pch-pill @(Model.CategoryId == null ? "active" : "")">Tất cả danh mục</a>
+            @foreach (var cat in Model.Categories)
+            {
+                <a href="/Services?categoryId=@cat.Id&petType=@Model.PetType&search=@Model.Search&sort=@Model.Sort"
+                   class="pch-pill @(Model.CategoryId == cat.Id ? "active" : "")">
+                    @cat.Name (@cat.ServiceCount)
+                </a>
+            }
+        </div>
+    </div>
+
+    @if (!Model.Services.Items.Any())
+    {
+        <div class="pch-card" style="text-align:center; padding:42px;">
+            <h3 style="margin-top:0;">Không tìm thấy dịch vụ phù hợp</h3>
+            <p style="color:var(--pch-text-muted);">Hãy thử xóa bộ lọc hoặc tìm với từ khóa khác.</p>
+            <a href="/Services" class="pch-btn pch-btn-outline">Xem tất cả dịch vụ</a>
+        </div>
+    }
+    else
+    {
+        <div class="pch-grid-3">
+            @foreach (var svc in Model.Services.Items)
+            {
+                <div class="pch-card pch-card-hover" style="display:flex; flex-direction:column;">
+                    <img src="@(string.IsNullOrWhiteSpace(svc.ImageUrl) ? "/images/service-grooming.jpg" : svc.ImageUrl)" alt="@svc.Name" class="pch-service-img" />
+                    <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px;">
+                        <span class="pch-badge pch-badge-secondary">@svc.CategoryName</span>
+                        <span class="pch-badge pch-badge-muted">@UiHelpers.PetTypeLabel(svc.PetTypeTarget)</span>
+                    </div>
+                    <h3 style="margin:0 0 8px; font-size:1.1rem; font-weight:800;">
+                        <a href="/Services/Details/@svc.Id">@svc.Name</a>
+                    </h3>
+                    <p style="margin:0 0 14px; font-size:0.9rem; color:var(--pch-text-muted); flex:1;">@svc.Description</p>
+                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
+                        <span class="pch-price">@UiHelpers.FormatVnd(svc.Price)</span>
+                        <span style="font-size:0.86rem; color:var(--pch-text-muted);">@svc.DurationMinutes phút • ★ @svc.AverageRating.ToString("0.0") (@svc.ReviewCount)</span>
+                    </div>
+                    <div style="display:flex; gap:8px;">
+                        <a href="/Services/Details/@svc.Id" class="pch-btn pch-btn-outline pch-btn-sm" style="flex:1;">Chi tiết</a>
+                        <a href="/Bookings/Create?serviceId=@svc.Id" class="pch-btn pch-btn-primary pch-btn-sm" style="flex:1;">Đặt lịch</a>
+                    </div>
+                </div>
+            }
+        </div>
+
+        @if (Model.Services.TotalPages > 1)
+        {
+            <div style="display:flex; justify-content:center; gap:8px; margin-top:28px;">
+                @for (int p = 1; p <= Model.Services.TotalPages; p++)
+                {
+                    <a href="/Services?categoryId=@Model.CategoryId&petType=@Model.PetType&search=@Model.Search&sort=@Model.Sort&page=@p"
+                       class="pch-pill @(p == Model.Page ? "active" : "")">Trang @p</a>
+                }
+            </div>
+        }
+    }
+</div>

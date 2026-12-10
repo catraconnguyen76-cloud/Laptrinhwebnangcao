@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 420" fill="none">
+  <defs>
+    <linearGradient id="bgGrad" x1="0" y1="0" x2="560" y2="420" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFEAD8"/>
+      <stop offset="100%" stop-color="#E4F2EC"/>
+    </linearGradient>
+  </defs>
+  <rect width="560" height="420" rx="32" fill="url(#bgGrad)"/>
+  <circle cx="470" cy="76" r="54" fill="#E86A33" fill-opacity="0.14"/>
+  <circle cx="90" cy="340" r="68" fill="#1E6F5C" fill-opacity="0.12"/>
+  <rect x="64" y="294" width="432" height="24" rx="12" fill="#1E6F5C" fill-opacity="0.14"/>
+
+  <!-- Cute Dog (left-center) -->
+  <ellipse cx="205" cy="245" rx="74" ry="62" fill="#F4A261"/>
+  <path d="M135 200c-18 8-26 30-16 44 10 14 26 2 28-14l-12-30z" fill="#C96D3B"/>
+  <path d="M275 200c18 8 26 30 16 44-10 14-26 2-28-14l12-30z" fill="#C96D3B"/>
+  <circle cx="205" cy="182" r="58" fill="#F7B277"/>
+  <ellipse cx="205" cy="202" rx="28" ry="22" fill="#FFFBF5"/>
+  <circle cx="184" cy="172" r="7" fill="#2A2421"/>
+  <circle cx="226" cy="172" r="7" fill="#2A2421"/>
+  <circle cx="186" cy="170" r="2.2" fill="#FFFFFF"/>
+  <circle cx="228" cy="170" r="2.2" fill="#FFFFFF"/>
+  <ellipse cx="205" cy="193" rx="10" ry="7" fill="#2A2421"/>
+  <path d="M196 206c4 6 14 6 18 0" stroke="#2A2421" stroke-width="3.2" stroke-linecap="round"/>
+  <path d="M174 232h62v10c0 5-14 9-31 9s-31-4-31-9v-10z" fill="#1E6F5C"/>
+  <circle cx="205" cy="249" r="7" fill="#FFD166"/>
+  <ellipse cx="176" cy="296" rx="18" ry="12" fill="#F7B277"/>
+  <ellipse cx="234" cy="296" rx="18" ry="12" fill="#F7B277"/>
+
+  <!-- Cute Cat (right) -->
+  <ellipse cx="378" cy="256" rx="54" ry="48" fill="#FFFBF5"/>
+  <path d="M335 152l14-36 28 24-42 12z" fill="#E86A33"/>
+  <path d="M421 152l-14-36-28 24 42 12z" fill="#E86A33"/>
+  <circle cx="378" cy="182" r="48" fill="#FFFFFF"/>
+  <path d="M350 144c16-10 40-10 56 0-8 12-20 18-28 18s-20-6-28-18z" fill="#E86A33" fill-opacity="0.22"/>
+  <circle cx="360" cy="178" r="6.5" fill="#1E6F5C"/>
+  <circle cx="396" cy="178" r="6.5" fill="#1E6F5C"/>
+  <circle cx="362" cy="176" r="2" fill="#FFFFFF"/>
+  <circle cx="398" cy="176" r="2" fill="#FFFFFF"/>
+  <path d="M373 191h10l-5 6-5-6z" fill="#E86A33"/>
+  <path d="M368 201c4 5 16 5 20 0" stroke="#2A2421" stroke-width="2.8" stroke-linecap="round"/>
+  <path d="M332 186h20M332 194h18M404 186h20M406 194h18" stroke="#9C8F87" stroke-width="2.2" stroke-linecap="round"/>
+  <path d="M425 270c24 4 34-16 26-34" stroke="#E86A33" stroke-width="11" stroke-linecap="round"/>
+
+  <!-- Floating Medical & Heart Badges -->
+  <rect x="44" y="54" width="136" height="54" rx="16" fill="#FFFFFF"/>
+  <circle cx="72" cy="81" r="14" fill="#E4F2EC"/>
+  <path d="M72 74v14M65 81h14" stroke="#1E6F5C" stroke-width="3.2" stroke-linecap="round"/>
+  <rect x="96" y="70" width="66" height="8" rx="4" fill="#2A2421"/>
+  <rect x="96" y="84" width="46" height="6" rx="3" fill="#8C8078"/>
+
+  <rect x="378" y="48" width="138" height="54" rx="16" fill="#FFFFFF"/>
+  <circle cx="406" cy="75" r="14" fill="#FFEAD8"/>
+  <path d="M406 70c-2.6-3-7.4-2-7.4 2 0 3.7 7.4 8 7.4 8s7.4-4.3 7.4-8c0-4-4.8-5-7.4-2z" fill="#E86A33"/>
+  <rect x="430" y="64" width="66" height="8" rx="4" fill="#2A2421"/>
+  <rect x="430" y="78" width="48" height="6" rx="3" fill="#8C8078"/>
+</svg>

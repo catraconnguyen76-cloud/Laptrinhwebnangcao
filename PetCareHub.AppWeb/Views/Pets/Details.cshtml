@@ -1,0 +1,136 @@
+@model PetDetailsViewModel
+@{
+    var p = Model.Pet;
+    ViewData["Title"] = $"Sổ sức khỏe - {p.Name}";
+}
+
+<div class="pch-container pch-section">
+    <div style="margin-bottom: 18px; display:flex; justify-content:space-between; flex-wrap:wrap; gap:10px;">
+        <a href="/Pets" class="pch-btn pch-btn-outline pch-btn-sm">← Quay lại danh sách thú cưng</a>
+        <a href="/Bookings/Create?petId=@p.Id" class="pch-btn pch-btn-primary pch-btn-sm">+ Đặt lịch cho @p.Name</a>
+    </div>
+
+    <div class="pch-card" style="display:flex; flex-wrap:wrap; gap:24px; align-items:center; margin-bottom:28px;">
+        <img src="@UiHelpers.PetAvatar(p.Species, p.AvatarUrl)" alt="@p.Name" class="pch-pet-avatar-lg" />
+        <div style="flex:1; min-width:240px;">
+            <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+                <h1 style="margin:0; font-size:1.8rem; font-weight:800;">@p.Name</h1>
+                <span class="pch-badge pch-badge-secondary">@p.Species</span>
+                <span class="pch-badge pch-badge-muted">@(p.Gender ?? "Chưa rõ")</span>
+            </div>
+            <p style="margin:6px 0; color:var(--pch-text-muted);">
+                Giống: <strong>@(p.Breed ?? "--")</strong> • Màu lông: <strong>@(p.Color ?? "--")</strong> • Cân nặng: <strong>@(p.WeightKg.HasValue ? $"{p.WeightKg:0.##} kg" : "--")</strong> • Ngày sinh: <strong>@(p.BirthDate?.ToString("dd/MM/yyyy") ?? "--")</strong>
+            </p>
+            @if (!string.IsNullOrWhiteSpace(p.MedicalNotes))
+            {
+                <div class="pch-alert pch-alert-warning" style="margin:10px 0 0; padding:10px 14px;">
+                    <strong>Lưu ý y tế:</strong> @p.MedicalNotes
+                </div>
+            }
+        </div>
+    </div>
+
+    @if (Model.AiRecommendations is not null && Model.AiRecommendations.Recommendations.Any())
+    {
+        var ai = Model.AiRecommendations;
+        <div class="pch-ai-box" style="margin-bottom: 28px;" id="petAiRecommendSection">
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:12px;">
+                <div>
+                    <h2 style="margin:0; font-size:1.25rem; font-weight:800; color:var(--pch-secondary-dark);">
+                        ✨ Gợi ý chăm sóc AI (ML.NET) cho @p.Name
+                    </h2>
+                    <p style="margin:4px 0 0; font-size:0.88rem; color:var(--pch-text-muted);">@ai.Explanation</p>
+                </div>
+                <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                    <span class="pch-badge pch-badge-primary">@ai.PredictedCategoryName</span>
+                    <span class="pch-badge pch-badge-secondary">Độ tin cậy: @UiHelpers.FormatPercent(ai.Confidence)</span>
+                </div>
+            </div>
+
+            <div class="pch-grid-3" style="gap:14px;">
+                @foreach (var rec in ai.Recommendations.Take(3))
+                {
+                    <div class="pch-card" style="padding:16px; display:flex; flex-direction:column; gap:8px;">
+                        <div style="display:flex; justify-content:space-between; align-items:start; gap:8px;">
+                            <strong style="font-size:1rem;">@rec.Name</strong>
+                            <span class="pch-badge pch-badge-muted">@rec.CategoryName</span>
+                        </div>
+                        <div style="font-size:0.84rem; color:var(--pch-text-muted); flex:1;">@rec.Reason</div>
+                        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; padding-top:6px;">
+                            <span class="pch-price" style="font-size:1.05rem;">@UiHelpers.FormatVnd(rec.Price)</span>
+                            <a href="/Bookings/Create?serviceId=@rec.ServiceId&petId=@p.Id" class="pch-btn pch-btn-primary pch-btn-sm">
+                                Đặt lịch ngay
+                            </a>
+                        </div>
+                    </div>
+                }
+            </div>
+        </div>
+    }
+
+    <div class="pch-grid-2" style="align-items:start;">
+        <div class="pch-card">
+            <h2 style="margin:0 0 18px; font-size:1.3rem; font-weight:800;">Lịch Sử Y Tế &amp; Nhắc Tiêm Phòng (@p.HealthRecords.Count)</h2>
+            @if (!p.HealthRecords.Any())
+            {
+                <p style="color:var(--pch-text-muted);">Chưa có ghi nhận y tế nào.</p>
+            }
+            else
+            {
+                <div class="pch-timeline">
+                    @foreach (var hr in p.HealthRecords)
+                    {
+                        <div class="pch-timeline-item">
+                            <div style="display:flex; justify-content:space-between; gap:8px; flex-wrap:wrap;">
+                                <span class="pch-badge pch-badge-primary">@UiHelpers.RecordTypeLabel(hr.RecordType)</span>
+                                <small style="color:var(--pch-text-muted);">@hr.RecordedAt.ToString("dd/MM/yyyy")</small>
+                            </div>
+                            <h4 style="margin:6px 0 4px;">@hr.Title</h4>
+                            @if (!string.IsNullOrWhiteSpace(hr.Diagnosis))
+                            {
+                                <div style="font-size:0.88rem; color:var(--pch-text-muted);"><strong>Chẩn đoán:</strong> @hr.Diagnosis</div>
+                            }
+                            @if (!string.IsNullOrWhiteSpace(hr.Treatment))
+                            {
+                                <div style="font-size:0.88rem; color:var(--pch-text-muted);"><strong>Xử lý / Thuốc:</strong> @hr.Treatment</div>
+                            }
+                            @if (hr.NextDueDate.HasValue)
+                            {
+                                <div style="margin-top:6px;">
+                                    <span class="pch-badge pch-badge-warning">Nhắc lịch tiếp theo: @hr.NextDueDate.Value.ToString("dd/MM/yyyy")</span>
+                                </div>
+                            }
+                        </div>
+                    }
+                </div>
+            }
+        </div>
+
+        <div class="pch-card">
+            <h2 style="margin:0 0 18px; font-size:1.3rem; font-weight:800;">Lịch Hẹn Gần Đây (@p.RecentAppointments.Count)</h2>
+            @if (!p.RecentAppointments.Any())
+            {
+                <p style="color:var(--pch-text-muted);">Chưa có lịch hẹn nào cho bé @p.Name.</p>
+            }
+            else
+            {
+                <div style="display:flex; flex-direction:column; gap:12px;">
+                    @foreach (var ap in p.RecentAppointments)
+                    {
+                        <div style="border:1px solid var(--pch-border); border-radius:12px; padding:14px;">
+                            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+                                <strong>@ap.BookingCode</strong>
+                                <span class="pch-badge @UiHelpers.StatusBadgeClass(ap.Status)">@UiHelpers.StatusLabel(ap.Status)</span>
+                            </div>
+                            <div style="font-size:0.88rem; color:var(--pch-text-muted); margin:6px 0;">
+                                @ap.AppointmentDate.ToString("dd/MM/yyyy") • @ap.TimeSlot • @(ap.StaffName ?? "Đang phân công")
+                            </div>
+                            <div style="font-size:0.88rem;">@string.Join(", ", ap.ServiceNames)</div>
+                            <div style="font-weight:700; color:var(--pch-primary); margin-top:6px;">@UiHelpers.FormatVnd(ap.TotalPrice)</div>
+                        </div>
+                    }
+                </div>
+            }
+        </div>
+    </div>
+</div>

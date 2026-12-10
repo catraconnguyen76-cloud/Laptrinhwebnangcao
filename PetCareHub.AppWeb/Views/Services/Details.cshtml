@@ -1,0 +1,92 @@
+@model ServiceDetailsViewModel
+@{
+    ViewData["Title"] = Model.Service.Name;
+    var s = Model.Service;
+}
+
+<div class="pch-container pch-section">
+    <div style="margin-bottom: 18px;">
+        <a href="/Services" class="pch-btn pch-btn-outline pch-btn-sm">← Quay lại danh sách dịch vụ</a>
+    </div>
+
+    <div class="pch-card pch-grid-2" style="gap: 32px; align-items: center;">
+        <div>
+            <img src="@(string.IsNullOrWhiteSpace(s.ImageUrl) ? "/images/service-grooming.jpg" : s.ImageUrl)" alt="@s.Name" class="pch-service-detail-img" />
+        </div>
+        <div>
+            <div style="display:flex; gap:8px; margin-bottom:10px;">
+                <span class="pch-badge pch-badge-secondary">@s.CategoryName</span>
+                <span class="pch-badge pch-badge-muted">@UiHelpers.PetTypeLabel(s.PetTypeTarget)</span>
+                @if (s.IsFeatured)
+                {
+                    <span class="pch-badge pch-badge-primary">Nổi bật</span>
+                }
+            </div>
+            <h1 style="margin:0 0 12px; font-size:1.9rem; font-weight:800;">@s.Name</h1>
+            <p style="color:var(--pch-text-muted); margin:0 0 20px;">@s.Description</p>
+
+            <div class="pch-grid-3" style="gap:12px; margin-bottom:24px;">
+                <div class="pch-stat-box">
+                    <div class="pch-stat-label">Chi phí</div>
+                    <div class="pch-stat-value" style="color:var(--pch-primary);">@UiHelpers.FormatVnd(s.Price)</div>
+                </div>
+                <div class="pch-stat-box">
+                    <div class="pch-stat-label">Thời lượng</div>
+                    <div class="pch-stat-value">@s.DurationMinutes phút</div>
+                </div>
+                <div class="pch-stat-box">
+                    <div class="pch-stat-label">Đánh giá</div>
+                    <div class="pch-stat-value">★ @s.AverageRating.ToString("0.0") (@s.ReviewCount)</div>
+                </div>
+            </div>
+
+            <a href="/Bookings/Create?serviceId=@s.Id" class="pch-btn pch-btn-primary pch-btn-lg">Đặt lịch dịch vụ này</a>
+        </div>
+    </div>
+
+    <div style="margin-top: 36px;">
+        <h2 class="pch-section-title" style="font-size:1.4rem;">Đánh giá từ khách hàng (@s.RecentReviews.Count)</h2>
+        @if (!s.RecentReviews.Any())
+        {
+            <div class="pch-card" style="color:var(--pch-text-muted);">Chưa có đánh giá nào cho dịch vụ này.</div>
+        }
+        else
+        {
+            <div class="pch-grid-3" style="margin-top:16px;">
+                @foreach (var rv in s.RecentReviews)
+                {
+                    <div class="pch-card">
+                        <div style="display:flex; justify-content:space-between; margin-bottom:8px;">
+                            <strong>@rv.CustomerName</strong>
+                            <span style="color:#E59819;">@string.Concat(Enumerable.Repeat("★", rv.Rating))</span>
+                        </div>
+                        <p style="margin:0 0 8px;">@rv.Comment</p>
+                        <small style="color:var(--pch-text-muted);">@rv.CreatedAt.ToString("dd/MM/yyyy")</small>
+                    </div>
+                }
+            </div>
+        }
+    </div>
+
+    @if (Model.RelatedServices.Any())
+    {
+        <div style="margin-top: 40px;">
+            <h2 class="pch-section-title" style="font-size:1.4rem;">Dịch vụ liên quan</h2>
+            <div class="pch-grid-3" style="margin-top:16px;">
+                @foreach (var rel in Model.RelatedServices)
+                {
+                    <div class="pch-card pch-card-hover" style="display:flex; flex-direction:column;">
+                        <img src="@(string.IsNullOrWhiteSpace(rel.ImageUrl) ? "/images/service-grooming.jpg" : rel.ImageUrl)" alt="@rel.Name" class="pch-service-img" />
+                        <h3 style="margin:0 0 8px; font-size:1.05rem; font-weight:800;">
+                            <a href="/Services/Details/@rel.Id">@rel.Name</a>
+                        </h3>
+                        <div style="display:flex; justify-content:space-between; align-items:center; margin-top:auto; padding-top:8px;">
+                            <span class="pch-price">@UiHelpers.FormatVnd(rel.Price)</span>
+                            <a href="/Bookings/Create?serviceId=@rel.Id" class="pch-btn pch-btn-primary pch-btn-sm">Đặt lịch</a>
+                        </div>
+                    </div>
+                }
+            </div>
+        </div>
+    }
+</div>

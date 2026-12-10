@@ -1,0 +1,152 @@
+@model AdminUsersViewModel
+@{
+    ViewData["Title"] = "Quản lý Người dùng";
+    var roles = new[]
+    {
+        ("", "Tất cả"),
+        ("Customer", "Khách hàng"),
+        ("Staff", "Nhân viên / Bác sĩ"),
+        ("Admin", "Quản trị viên")
+    };
+}
+
+<div class="pch-container pch-admin-shell">
+    <partial name="_AdminNav" />
+
+    <div>
+        <div class="pch-section-header" style="margin-bottom: 18px;">
+            <div>
+                <h1 class="pch-section-title" style="font-size: 1.65rem;">Quản Lý Người Dùng &amp; Phân Quyền</h1>
+                <p class="pch-section-sub">Quản lý vai trò (Customer / Staff / Admin), chuyên môn và trạng thái kích hoạt tài khoản</p>
+            </div>
+        </div>
+
+        <div class="pch-card" style="margin-bottom: 20px;">
+            <div class="pch-pills" style="margin-bottom: 14px;">
+                @foreach (var (code, label) in roles)
+                {
+                    var isActive = (Model.RoleFilter ?? "") == code;
+                    <a href="/Admin/Users?role=@code&search=@Model.Search" class="pch-pill @(isActive ? "active" : "")">@label</a>
+                }
+            </div>
+            <form method="get" action="/Admin/Users" style="display:flex; gap:10px; flex-wrap:wrap;">
+                <input type="hidden" name="role" value="@Model.RoleFilter" />
+                <input type="text" name="search" value="@Model.Search" class="pch-input" style="max-width:300px;" placeholder="Tìm tên hoặc email..." />
+                <button type="submit" class="pch-btn pch-btn-secondary pch-btn-sm">Tìm kiếm</button>
+                <a href="/Admin/Users" class="pch-btn pch-btn-outline pch-btn-sm">Đặt lại</a>
+            </form>
+        </div>
+
+        <div class="pch-table-wrap">
+            <table class="pch-table">
+                <thead>
+                    <tr>
+                        <th>Người dùng</th>
+                        <th>Liên hệ</th>
+                        <th>Vai trò</th>
+                        <th>Thú cưng / Lịch hẹn</th>
+                        <th>Trạng thái</th>
+                        <th>Thao tác</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var u in Model.Users)
+                    {
+                        var roleBadge = u.Role switch
+                        {
+                            "Admin" => "pch-badge-warning",
+                            "Staff" => "pch-badge-secondary",
+                            _ => "pch-badge-primary"
+                        };
+                        <tr>
+                            <td>
+                                <div style="display:flex; align-items:center; gap:10px;">
+                                    <img src="@(string.IsNullOrWhiteSpace(u.AvatarUrl) ? "/images/logo.svg" : u.AvatarUrl)" alt="@u.FullName" class="pch-admin-avatar" />
+                                    <div>
+                                        <strong>@u.FullName</strong>
+                                        @if (!string.IsNullOrWhiteSpace(u.Specialization))
+                                        {
+                                            <div style="font-size:0.8rem; color:var(--pch-secondary-dark);">@u.Specialization</div>
+                                        }
+                                    </div>
+                                </div>
+                            </td>
+                            <td>
+                                <div>@u.Email</div>
+                                <div style="font-size:0.82rem; color:var(--pch-text-muted);">@(u.Phone ?? "--")</div>
+                            </td>
+                            <td>
+                                <span class="pch-badge @roleBadge">@UiHelpers.RoleLabel(u.Role)</span>
+                            </td>
+                            <td>
+                                <span style="font-size:0.86rem;">@u.PetCount bé • @u.AppointmentCount lịch</span>
+                            </td>
+                            <td>
+                                <span class="pch-badge @(u.IsActive ? "pch-badge-secondary" : "pch-badge-danger")">
+                                    @(u.IsActive ? "Hoạt động" : "Đã khóa")
+                                </span>
+                            </td>
+                            <td>
+                                <button type="button" class="pch-btn pch-btn-outline pch-btn-sm"
+                                        onclick="openUserRoleModal(@u.Id, '@Html.Raw(System.Text.Encodings.Web.JavaScriptEncoder.Default.Encode(u.FullName))', '@u.Role', @(u.IsActive ? "true" : "false"), '@Html.Raw(System.Text.Encodings.Web.JavaScriptEncoder.Default.Encode(u.Specialization ?? ""))')">
+                                    Phân quyền
+                                </button>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- Modal Update User Role -->
+<div class="pch-modal-backdrop" id="userRoleModal">
+    <div class="pch-modal">
+        <div class="pch-modal-header">
+            <h3 style="margin:0;">Phân Quyền Tài Khoản — <span id="urName"></span></h3>
+            <button type="button" class="pch-close-btn" onclick="PetCareUI.closeModal('userRoleModal')">×</button>
+        </div>
+        <form method="post" action="/Admin/UpdateUserRole">
+            <input type="hidden" name="id" id="urId" />
+            <div class="pch-grid-2">
+                <div class="pch-form-group">
+                    <label class="pch-label">Vai trò</label>
+                    <select name="role" id="urRole" class="pch-select">
+                        <option value="Customer">Khách hàng (Customer)</option>
+                        <option value="Staff">Nhân viên / Bác sĩ (Staff)</option>
+                        <option value="Admin">Quản trị viên (Admin)</option>
+                    </select>
+                </div>
+                <div class="pch-form-group">
+                    <label class="pch-label">Trạng thái tài khoản</label>
+                    <select name="isActive" id="urActive" class="pch-select">
+                        <option value="true">Hoạt động</option>
+                        <option value="false">Khóa tài khoản</option>
+                    </select>
+                </div>
+            </div>
+            <div class="pch-form-group">
+                <label class="pch-label">Chuyên môn (dành cho Bác sĩ / Chuyên viên)</label>
+                <input type="text" name="specialization" id="urSpec" class="pch-input" placeholder="Bác sĩ thú y / Chuyên viên Grooming..." />
+            </div>
+            <div style="display:flex; justify-content:flex-end; gap:10px;">
+                <button type="button" class="pch-btn pch-btn-outline" onclick="PetCareUI.closeModal('userRoleModal')">Hủy</button>
+                <button type="submit" class="pch-btn pch-btn-primary">Lưu thay đổi</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+function openUserRoleModal(id, name, role, isActive, spec) {
+    document.getElementById('urId').value = id;
+    document.getElementById('urName').textContent = name;
+    document.getElementById('urRole').value = role;
+    document.getElementById('urActive').value = isActive ? 'true' : 'false';
+    document.getElementById('urSpec').value = spec;
+    PetCareUI.openModal('userRoleModal');
+}
+</script>
+}

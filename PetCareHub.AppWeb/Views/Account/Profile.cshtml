@@ -1,0 +1,42 @@
+@model ProfileViewModel
+@{
+    ViewData["Title"] = "Hồ sơ cá nhân";
+    var u = Model.Profile;
+}
+
+<div class="pch-container pch-section">
+    <div style="max-width: 680px; margin: 0 auto;">
+        <div class="pch-card">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:20px;">
+                <div>
+                    <h1 style="margin:0; font-size:1.6rem; font-weight:800;">Hồ sơ cá nhân</h1>
+                    <p style="margin:4px 0 0; color:var(--pch-text-muted);">@u.Email</p>
+                </div>
+                <span class="pch-badge pch-badge-secondary">@UiHelpers.RoleLabel(u.Role)</span>
+            </div>
+
+            <form method="post" action="/Account/UpdateProfile">
+                <div class="pch-form-group">
+                    <label class="pch-label">Họ và tên</label>
+                    <input type="text" name="FullName" value="@u.FullName" class="pch-input" required />
+                </div>
+                <div class="pch-form-group">
+                    <label class="pch-label">Số điện thoại</label>
+                    <input type="text" name="Phone" value="@u.Phone" class="pch-input" />
+                </div>
+                @if (u.Role is "Staff" or "Admin")
+                {
+                    <div class="pch-form-group">
+                        <label class="pch-label">Chuyên môn</label>
+                        <input type="text" name="Specialization" value="@u.Specialization" class="pch-input" />
+                    </div>
+                }
+                <div class="pch-form-group">
+                    <label class="pch-label">Ảnh đại diện (URL nội bộ)</label>
+                    <input type="text" name="AvatarUrl" value="@u.AvatarUrl" class="pch-input" placeholder="/images/pet-dog.jpg" />
+                </div>
+                <button type="submit" class="pch-btn pch-btn-primary">Lưu thay đổi</button>
+            </form>
+        </div>
+    </div>
+</div>

@@ -1,0 +1,18 @@
+@inject PetCareApiClient ApiClient
+@{
+    var user = ApiClient.GetCurrentUser();
+    var action = ViewContext.RouteData.Values["action"]?.ToString() ?? "";
+}
+<aside class="pch-admin-nav">
+    <div style="padding: 8px 12px; font-size:0.8rem; text-transform:uppercase; font-weight:800; color:var(--pch-text-muted); letter-spacing:0.04em;">
+        Quản trị hệ thống
+    </div>
+    <a href="/Admin/Dashboard" class="pch-admin-link @(action == "Dashboard" ? "active" : "")">Tổng quan (Dashboard)</a>
+    <a href="/Admin/Appointments" class="pch-admin-link @(action == "Appointments" ? "active" : "")">Quản lý Lịch hẹn</a>
+    <a href="/Admin/Services" class="pch-admin-link @(action == "Services" ? "active" : "")">Dịch vụ &amp; Danh mục</a>
+    <a href="/Admin/HealthRecords" class="pch-admin-link @(action == "HealthRecords" ? "active" : "")">Hồ sơ Sức khỏe</a>
+    @if (user?.Role == "Admin")
+    {
+        <a href="/Admin/Users" class="pch-admin-link @(action == "Users" ? "active" : "")">Người dùng &amp; Phân quyền</a>
+    }
+</aside>

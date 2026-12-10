@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="PetCareHub.Api/PetCareHub.Api.csproj" />
+  <Project Path="PetCareHub.AppWeb/PetCareHub.AppWeb.csproj" />
+</Solution>

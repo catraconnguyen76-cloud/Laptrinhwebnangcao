@@ -1,0 +1,46 @@
+<div class="pch-chat-widget">
+    <button type="button" id="pchChatToggle" class="pch-chat-toggle" aria-label="Mở trợ lý AI PetCare Hub" aria-expanded="false">
+        <span class="pch-chat-toggle-icon" aria-hidden="true">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+                <circle cx="9" cy="10" r="1" fill="currentColor" />
+                <circle cx="12" cy="10" r="1" fill="currentColor" />
+                <circle cx="15" cy="10" r="1" fill="currentColor" />
+            </svg>
+        </span>
+        <span class="pch-chat-toggle-label">Trợ lý AI</span>
+    </button>
+
+    <section id="pchChatPanel" class="pch-chat-panel" aria-label="ChatBox Trợ lý AI ML.NET">
+        <header class="pch-chat-header">
+            <div>
+                <div style="font-weight: 800; font-size: 1rem; display:flex; align-items:center; gap:8px;">
+                    <span>Trợ lý AI PetCare Hub</span>
+                    <span class="pch-chat-engine-pill">ML.NET C#</span>
+                </div>
+                <div style="font-size: 0.78rem; opacity: 0.9;">Tư vấn dịch vụ, giá &amp; khung giờ trống 24/7</div>
+            </div>
+            <button type="button" id="pchChatClose" class="pch-chat-close" aria-label="Đóng hộp chat">×</button>
+        </header>
+
+        <div id="pchChatMessages" class="pch-chat-messages">
+            <div class="pch-chat-msg bot">
+                <div class="pch-chat-bubble">
+                    Xin chào! Mình là <strong>Trợ lý AI PetCare Hub</strong> (chạy mô hình <em>ML.NET C#</em>). Bạn cần tư vấn dịch vụ tắm grooming, khám thú y, tiêm phòng hay kiểm tra khung giờ trống hôm nay?
+                </div>
+            </div>
+        </div>
+
+        <div class="pch-chat-chips" aria-label="Gợi ý câu hỏi nhanh">
+            <button type="button" class="pch-chat-chip" data-chip="Bảng giá dịch vụ">Bảng giá dịch vụ</button>
+            <button type="button" class="pch-chat-chip" data-chip="Chó bị ngứa da">Chó bị ngứa da</button>
+            <button type="button" class="pch-chat-chip" data-chip="Còn giờ trống không?">Còn giờ trống không?</button>
+            <button type="button" class="pch-chat-chip" data-chip="Tư vấn tiêm phòng">Tư vấn tiêm phòng</button>
+        </div>
+
+        <form id="pchChatForm" class="pch-chat-input-row" autocomplete="off">
+            <input type="text" id="pchChatInput" class="pch-input" placeholder="Nhập câu hỏi của bạn..." maxlength="400" />
+            <button type="submit" id="pchChatSend" class="pch-btn pch-btn-primary pch-btn-sm">Gửi</button>
+        </form>
+    </section>
+</div>

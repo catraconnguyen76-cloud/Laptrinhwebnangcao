@@ -1,0 +1,218 @@
+@model AdminHealthRecordsViewModel
+@{
+    ViewData["Title"] = "Quản lý Hồ sơ Sức khỏe";
+}
+
+<div class="pch-container pch-admin-shell">
+    <partial name="_AdminNav" />
+
+    <div>
+        <div class="pch-section-header" style="margin-bottom: 18px;">
+            <div>
+                <h1 class="pch-section-title" style="font-size: 1.65rem;">Hồ Sơ Sức Khỏe &amp; Tiêm Phòng</h1>
+                <p class="pch-section-sub">Tra cứu theo thú cưng, ghi nhận khám chữa bệnh và theo dõi lịch nhắc tái tiêm</p>
+            </div>
+            <button type="button" class="pch-btn pch-btn-primary pch-btn-sm" onclick="openCreateHealthRecord()">+ Thêm hồ sơ y tế</button>
+        </div>
+
+        <div class="pch-card" style="margin-bottom: 20px;">
+            <form method="get" action="/Admin/HealthRecords" style="display:flex; flex-wrap:wrap; gap:12px; align-items:end;">
+                <div style="min-width:210px; flex:1;">
+                    <label class="pch-label">Thú cưng</label>
+                    <select name="petId" class="pch-select">
+                        <option value="">Tất cả thú cưng</option>
+                        @foreach (var pet in Model.Pets)
+                        {
+                            <option value="@pet.Id" selected="@(Model.PetId == pet.Id)">@pet.Name (@pet.Species — @pet.OwnerName)</option>
+                        }
+                    </select>
+                </div>
+                <div style="min-width:170px;">
+                    <label class="pch-label">Loại hồ sơ</label>
+                    <select name="recordType" class="pch-select">
+                        <option value="">Tất cả loại</option>
+                        <option value="Vaccination" selected="@(Model.RecordType == "Vaccination")">Tiêm phòng</option>
+                        <option value="Checkup" selected="@(Model.RecordType == "Checkup")">Khám tổng quát</option>
+                        <option value="GroomingNote" selected="@(Model.RecordType == "GroomingNote")">Ghi chú Grooming</option>
+                        <option value="Deworming" selected="@(Model.RecordType == "Deworming")">Tẩy giun / Ký sinh</option>
+                    </select>
+                </div>
+                <div style="padding-bottom:8px;">
+                    <label style="display:flex; align-items:center; gap:7px; font-weight:600; cursor:pointer;">
+                        <input type="checkbox" name="upcomingOnly" value="true" @(Model.UpcomingOnly ? "checked" : "") />
+                        Chỉ lịch nhắc sắp tới
+                    </label>
+                </div>
+                <button type="submit" class="pch-btn pch-btn-secondary pch-btn-sm">Lọc</button>
+                <a href="/Admin/HealthRecords" class="pch-btn pch-btn-outline pch-btn-sm">Đặt lại</a>
+            </form>
+        </div>
+
+        @if (!Model.Records.Any())
+        {
+            <div class="pch-card" style="text-align:center; padding:36px;">
+                <h3 style="margin-top:0;">Chưa có hồ sơ sức khỏe phù hợp</h3>
+                <p style="color:var(--pch-text-muted);">Hãy thử đặt lại bộ lọc hoặc thêm hồ sơ mới cho thú cưng.</p>
+            </div>
+        }
+        else
+        {
+            <div class="pch-table-wrap">
+                <table class="pch-table">
+                    <thead>
+                        <tr>
+                            <th>Thú cưng &amp; Chủ nuôi</th>
+                            <th>Loại &amp; Tiêu đề</th>
+                            <th>Chẩn đoán / Xử lý</th>
+                            <th>Cân nặng</th>
+                            <th>Nhắc lịch tiếp</th>
+                            <th>Ngày ghi</th>
+                            <th>Thao tác</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var hr in Model.Records)
+                        {
+                            <tr>
+                                <td>
+                                    <strong>@hr.PetName</strong> (@hr.PetSpecies)
+                                    <div style="font-size:0.8rem; color:var(--pch-text-muted);">Chủ: @hr.OwnerName</div>
+                                </td>
+                                <td>
+                                    <span class="pch-badge pch-badge-primary">@UiHelpers.RecordTypeLabel(hr.RecordType)</span>
+                                    <div style="font-weight:700; margin-top:4px;">@hr.Title</div>
+                                    @if (!string.IsNullOrWhiteSpace(hr.StaffName))
+                                    {
+                                        <div style="font-size:0.78rem; color:var(--pch-text-muted);">Bác sĩ/NV: @hr.StaffName</div>
+                                    }
+                                </td>
+                                <td style="max-width:240px;">
+                                    @if (!string.IsNullOrWhiteSpace(hr.Diagnosis))
+                                    {
+                                        <div style="font-size:0.84rem;"><strong>CĐ:</strong> @hr.Diagnosis</div>
+                                    }
+                                    @if (!string.IsNullOrWhiteSpace(hr.Treatment))
+                                    {
+                                        <div style="font-size:0.84rem; color:var(--pch-text-muted);"><strong>XL:</strong> @hr.Treatment</div>
+                                    }
+                                </td>
+                                <td>@(hr.WeightKg.HasValue ? $"{hr.WeightKg:0.##} kg" : "--")</td>
+                                <td>
+                                    @if (hr.NextDueDate.HasValue)
+                                    {
+                                        <span class="pch-badge pch-badge-warning">@hr.NextDueDate.Value.ToString("dd/MM/yyyy")</span>
+                                    }
+                                    else
+                                    {
+                                        <span style="color:var(--pch-text-muted);">--</span>
+                                    }
+                                </td>
+                                <td>@hr.RecordedAt.ToString("dd/MM/yyyy")</td>
+                                <td>
+                                    <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                                        <button type="button" class="pch-btn pch-btn-outline pch-btn-sm"
+                                                onclick="openEditHealthRecord(@hr.Id, @hr.PetId, '@hr.RecordType', '@Html.Raw(System.Text.Encodings.Web.JavaScriptEncoder.Default.Encode(hr.Title))', '@Html.Raw(System.Text.Encodings.Web.JavaScriptEncoder.Default.Encode(hr.Diagnosis ?? ""))', '@Html.Raw(System.Text.Encodings.Web.JavaScriptEncoder.Default.Encode(hr.Treatment ?? ""))', '@(hr.WeightKg?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "")', '@(hr.NextDueDate?.ToString("yyyy-MM-dd") ?? "")')">
+                                            Sửa
+                                        </button>
+                                        <form method="post" action="/Admin/DeleteHealthRecord" onsubmit="return confirm('Xóa hồ sơ sức khỏe này?');">
+                                            <input type="hidden" name="id" value="@hr.Id" />
+                                            <button type="submit" class="pch-btn pch-btn-danger pch-btn-sm">Xóa</button>
+                                        </form>
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </div>
+</div>
+
+<!-- Modal Create/Edit HealthRecord -->
+<div class="pch-modal-backdrop" id="healthRecordModal">
+    <div class="pch-modal">
+        <div class="pch-modal-header">
+            <h3 style="margin:0;" id="hrModalTitle">Thêm Hồ Sơ Sức Khỏe</h3>
+            <button type="button" class="pch-close-btn" onclick="PetCareUI.closeModal('healthRecordModal')">×</button>
+        </div>
+        <form method="post" action="/Admin/SaveHealthRecord">
+            <input type="hidden" name="id" id="hrId" />
+            <div class="pch-form-group" id="hrPetGroup">
+                <label class="pch-label">Thú cưng *</label>
+                <select name="PetId" id="hrPetId" class="pch-select" required>
+                    @foreach (var pet in Model.Pets)
+                    {
+                        <option value="@pet.Id">@pet.Name (@pet.Species — @pet.OwnerName)</option>
+                    }
+                </select>
+            </div>
+            <div class="pch-grid-2">
+                <div class="pch-form-group">
+                    <label class="pch-label">Loại hồ sơ *</label>
+                    <select name="RecordType" id="hrType" class="pch-select">
+                        <option value="Vaccination">Tiêm phòng</option>
+                        <option value="Checkup">Khám tổng quát</option>
+                        <option value="GroomingNote">Ghi chú Grooming</option>
+                        <option value="Deworming">Tẩy giun / Ký sinh</option>
+                    </select>
+                </div>
+                <div class="pch-form-group">
+                    <label class="pch-label">Cân nặng (kg)</label>
+                    <input type="number" step="0.1" min="0.1" name="WeightKg" id="hrWeight" class="pch-input" placeholder="4.5" />
+                </div>
+            </div>
+            <div class="pch-form-group">
+                <label class="pch-label">Tiêu đề *</label>
+                <input type="text" name="Title" id="hrTitle" class="pch-input" required placeholder="VD: Tiêm phòng dại định kỳ" />
+            </div>
+            <div class="pch-form-group">
+                <label class="pch-label">Chẩn đoán / Ghi nhận</label>
+                <textarea name="Diagnosis" id="hrDiagnosis" class="pch-textarea" rows="2"></textarea>
+            </div>
+            <div class="pch-form-group">
+                <label class="pch-label">Xử lý / Thuốc / Dặn dò</label>
+                <textarea name="Treatment" id="hrTreatment" class="pch-textarea" rows="2"></textarea>
+            </div>
+            <div class="pch-form-group">
+                <label class="pch-label">Ngày nhắc lịch tiếp theo</label>
+                <input type="date" name="NextDueDate" id="hrNextDue" class="pch-input" />
+            </div>
+            <div style="display:flex; justify-content:flex-end; gap:10px;">
+                <button type="button" class="pch-btn pch-btn-outline" onclick="PetCareUI.closeModal('healthRecordModal')">Hủy</button>
+                <button type="submit" class="pch-btn pch-btn-primary">Lưu hồ sơ</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+function openCreateHealthRecord() {
+    document.getElementById('hrModalTitle').textContent = 'Thêm Hồ Sơ Sức Khỏe Mới';
+    document.getElementById('hrId').value = '';
+    document.getElementById('hrPetGroup').style.display = 'block';
+    document.getElementById('hrType').value = 'Checkup';
+    document.getElementById('hrWeight').value = '';
+    document.getElementById('hrTitle').value = '';
+    document.getElementById('hrDiagnosis').value = '';
+    document.getElementById('hrTreatment').value = '';
+    document.getElementById('hrNextDue').value = '';
+    PetCareUI.openModal('healthRecordModal');
+}
+
+function openEditHealthRecord(id, petId, type, title, diagnosis, treatment, weight, nextDue) {
+    document.getElementById('hrModalTitle').textContent = 'Cập Nhật Hồ Sơ Sức Khỏe';
+    document.getElementById('hrId').value = id;
+    document.getElementById('hrPetId').value = petId;
+    document.getElementById('hrPetGroup').style.display = 'none';
+    document.getElementById('hrType').value = type;
+    document.getElementById('hrTitle').value = title;
+    document.getElementById('hrDiagnosis').value = diagnosis;
+    document.getElementById('hrTreatment').value = treatment;
+    document.getElementById('hrWeight').value = weight;
+    document.getElementById('hrNextDue').value = nextDue;
+    PetCareUI.openModal('healthRecordModal');
+}
+</script>
+}

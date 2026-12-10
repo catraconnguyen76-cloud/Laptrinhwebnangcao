@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 160" fill="none">
+  <rect width="240" height="160" rx="20" fill="#FFF3D6"/>
+  <!-- Cozy Pet House -->
+  <path d="M58 80l62-44 62 44v52a8 8 0 0 1-8 8H66a8 8 0 0 1-8-8V80z" fill="#FFFFFF"/>
+  <path d="M46 84l74-52 74 52" stroke="#E86A33" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M98 140v-34c0-12 10-22 22-22s22 10 22 22v34H98z" fill="#1E6F5C"/>
+  <circle cx="120" cy="60" r="9" fill="#FFD166"/>
+</svg>

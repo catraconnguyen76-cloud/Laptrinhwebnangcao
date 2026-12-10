@@ -1,0 +1,20 @@
+# .NET / Visual Studio
+bin/
+obj/
+.vs/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+*.DotSettings.user
+TestResults/
+*.log
+
+# Python tests cache
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# OS files
+Thumbs.db
+.DS_Store

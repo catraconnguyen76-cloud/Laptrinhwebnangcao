@@ -1,0 +1,579 @@
+@model CreateBookingViewModel
+@{
+    ViewData["Title"] = "Đặt lịch chăm sóc";
+}
+
+<div class="pch-container pch-section">
+    <div class="pch-section-header">
+        <div>
+            <h1 class="pch-section-title">Đặt Lịch Chăm Sóc Thú Cưng</h1>
+            <p class="pch-section-sub">Hoàn tất 3 bước đơn giản — kiểm tra khung giờ trống theo thời gian thực</p>
+        </div>
+        <a href="/Bookings" class="pch-btn pch-btn-outline">Xem lịch hẹn của tôi</a>
+    </div>
+
+    <div class="pch-wizard-steps">
+        <div class="pch-step-tab active" id="stepTab1">1. Chọn Thú Cưng</div>
+        <div class="pch-step-tab" id="stepTab2">2. Chọn Dịch Vụ &amp; Bác Sĩ</div>
+        <div class="pch-step-tab" id="stepTab3">3. Chọn Ngày &amp; Khung Giờ</div>
+    </div>
+
+    <!-- ML.NET Smart Service Recommender -->
+    <div class="pch-ai-box" style="margin-bottom: 22px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; margin-bottom:10px;">
+            <div>
+                <div style="font-weight:800; font-size:1.05rem; color:var(--pch-secondary-dark);">✨ Gợi ý dịch vụ bằng AI (ML.NET)</div>
+                <div style="font-size:0.86rem; color:var(--pch-text-muted);">Nhập tình trạng hoặc nhu cầu của bé để ML.NET gợi ý gói chăm sóc phù hợp nhất</div>
+            </div>
+            <span class="pch-badge pch-badge-secondary">C# ML.NET Engine</span>
+        </div>
+        <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center;">
+            <input type="text" id="aiSymptomInput" class="pch-input" style="flex:1; min-width:220px;"
+                   placeholder="Ví dụ: Bé bị ngứa da, rụng lông, cần tiêm nhắc lại hoặc đi gửi khách sạn..." />
+            <button type="button" id="btnAiRecommend" class="pch-btn pch-btn-secondary pch-btn-sm" onclick="runBookingAiRecommend()">
+                ✨ Gợi ý dịch vụ phù hợp
+            </button>
+        </div>
+        <div id="aiRecommendResult" style="display:none; margin-top:14px;"></div>
+    </div>
+
+    <div class="pch-booking-layout">
+        <div class="pch-card">
+            <!-- Step 1 -->
+            <div id="wizardStep1">
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px;">
+                    <h2 style="margin:0; font-size:1.3rem;">Bước 1: Chọn bé thú cưng</h2>
+                    <button type="button" class="pch-btn pch-btn-outline pch-btn-sm" onclick="PetCareUI.openModal('quickPetModal')">+ Thêm bé mới</button>
+                </div>
+
+                <div id="petSelectorGrid" class="pch-grid-2" style="gap:12px;">
+                    @foreach (var pet in Model.Pets)
+                    {
+                        var isSelected = Model.PreselectedPetId == pet.Id;
+                        var ageMonths = pet.BirthDate.HasValue
+                            ? Math.Max(1.0, (DateTime.Today - pet.BirthDate.Value.ToDateTime(TimeOnly.MinValue)).TotalDays / 30.4375)
+                            : 12.0;
+                        <label class="pch-card"
+                               style="padding:14px; cursor:pointer; display:flex; gap:12px; align-items:center; border-width:2px; border-color:@(isSelected ? "var(--pch-primary)" : "var(--pch-border)");"
+                               data-pet-card="@pet.Id"
+                               data-species="@pet.Species"
+                               data-weight="@(pet.WeightKg?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "")"
+                               data-age-months="@ageMonths.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture)"
+                               data-notes="@(pet.MedicalNotes ?? "")">
+                            <input type="radio" name="selectedPetId" value="@pet.Id" @(isSelected ? "checked" : "") onchange="onPetSelected(@pet.Id, '@Html.Raw(System.Text.Encodings.Web.JavaScriptEncoder.Default.Encode(pet.Name))')" />
+                            <img src="@UiHelpers.PetAvatar(pet.Species, pet.AvatarUrl)" alt="@pet.Name" class="pch-pet-avatar-sm" />
+                            <div>
+                                <div style="font-weight:800;">@pet.Name</div>
+                                <div style="font-size:0.84rem; color:var(--pch-text-muted);">@pet.Species @(string.IsNullOrWhiteSpace(pet.Breed) ? "" : "• " + pet.Breed)</div>
+                            </div>
+                        </label>
+                    }
+                </div>
+
+                @if (!Model.Pets.Any())
+                {
+                    <div class="pch-alert pch-alert-warning" id="noPetsWarning">
+                        Bạn chưa có hồ sơ thú cưng. Hãy bấm "+ Thêm bé mới" ngay bên trên để tạo nhanh!
+                    </div>
+                }
+
+                <div style="margin-top:20px; display:flex; justify-content:flex-end;">
+                    <button type="button" class="pch-btn pch-btn-primary" onclick="goStep(2)">Tiếp tục: Chọn dịch vụ →</button>
+                </div>
+            </div>
+
+            <!-- Step 2 -->
+            <div id="wizardStep2" style="display:none;">
+                <h2 style="margin:0 0 14px; font-size:1.3rem;">Bước 2: Chọn dịch vụ &amp; chuyên viên</h2>
+
+                <div class="pch-form-group">
+                    <label class="pch-label">Chuyên viên / Bác sĩ phụ trách (tuỳ chọn)</label>
+                    <select id="staffSelect" class="pch-select" onchange="onStaffChanged()">
+                        <option value="">Tự động phân công chuyên viên phù hợp</option>
+                        @foreach (var st in Model.StaffMembers)
+                        {
+                            <option value="@st.Id">@st.FullName — @st.Specialization</option>
+                        }
+                    </select>
+                </div>
+
+                <label class="pch-label">Chọn một hoặc nhiều dịch vụ *</label>
+                <div style="display:grid; gap:10px; max-height:360px; overflow-y:auto; padding-right:4px;">
+                    @foreach (var svc in Model.Services)
+                    {
+                        var checkedSvc = Model.PreselectedServiceId == svc.Id;
+                        <label style="display:flex; justify-content:space-between; align-items:center; gap:12px; padding:12px 14px; border:1px solid var(--pch-border); border-radius:12px; cursor:pointer; background:var(--pch-surface);">
+                            <div style="display:flex; align-items:center; gap:10px;">
+                                <input type="checkbox" class="svc-checkbox" value="@svc.Id"
+                                       data-name="@svc.Name" data-price="@svc.Price" data-duration="@svc.DurationMinutes"
+                                       @(checkedSvc ? "checked" : "") onchange="recalculateSummary()" />
+                                <div>
+                                    <div style="font-weight:700;">@svc.Name</div>
+                                    <div style="font-size:0.82rem; color:var(--pch-text-muted);">@svc.CategoryName • @svc.DurationMinutes phút • @UiHelpers.PetTypeLabel(svc.PetTypeTarget)</div>
+                                </div>
+                            </div>
+                            <span class="pch-price" style="font-size:1rem;">@UiHelpers.FormatVnd(svc.Price)</span>
+                        </label>
+                    }
+                </div>
+
+                <div style="margin-top:20px; display:flex; justify-content:space-between;">
+                    <button type="button" class="pch-btn pch-btn-outline" onclick="goStep(1)">← Quay lại</button>
+                    <button type="button" class="pch-btn pch-btn-primary" onclick="goStep(3)">Tiếp tục: Chọn ngày giờ →</button>
+                </div>
+            </div>
+
+            <!-- Step 3 -->
+            <div id="wizardStep3" style="display:none;">
+                <h2 style="margin:0 0 14px; font-size:1.3rem;">Bước 3: Chọn ngày &amp; khung giờ trống</h2>
+
+                <div class="pch-form-group">
+                    <label class="pch-label" for="appointmentDate">Ngày hẹn *</label>
+                    <input type="date" id="appointmentDate" class="pch-input" value="@Model.DefaultDate" min="@DateOnly.FromDateTime(DateTime.Today).ToString("yyyy-MM-dd")" onchange="loadAvailableSlots()" />
+                </div>
+
+                <div class="pch-form-group">
+                    <label class="pch-label">Khung giờ phục vụ (Real-time)</label>
+                    <div id="slotsContainer" class="pch-slot-grid">
+                        <div style="color:var(--pch-text-muted);">Đang tải khung giờ...</div>
+                    </div>
+                </div>
+
+                <div class="pch-form-group">
+                    <label class="pch-label" for="customerNotes">Ghi chú cho nhân viên</label>
+                    <textarea id="customerNotes" class="pch-textarea" rows="3" placeholder="Ví dụ: Bé hơi nhát người lạ, vui lòng nhẹ tay..."></textarea>
+                </div>
+
+                <div id="bookingErrorBox" class="pch-alert pch-alert-danger" style="display:none;"></div>
+
+                <div style="margin-top:20px; display:flex; justify-content:space-between;">
+                    <button type="button" class="pch-btn pch-btn-outline" onclick="goStep(2)">← Quay lại</button>
+                    <button type="button" id="confirmBookingBtn" class="pch-btn pch-btn-primary" onclick="submitBooking()">Xác nhận đặt lịch</button>
+                </div>
+            </div>
+
+            <!-- Success Screen -->
+            <div id="wizardSuccess" style="display:none; text-align:center; padding:24px 12px;">
+                <div class="pch-badge pch-badge-secondary" style="font-size:0.95rem; padding:8px 16px;">Đặt lịch thành công!</div>
+                <h2 style="margin:14px 0 8px;">Mã đặt lịch của bạn</h2>
+                <div id="createdBookingCode" style="font-size:2rem; font-weight:800; color:var(--pch-primary); letter-spacing:0.04em; margin-bottom:12px;"></div>
+                <p style="color:var(--pch-text-muted); margin-bottom:22px;">Chúng tôi đã ghi nhận lịch hẹn và sẽ sớm xác nhận với bạn.</p>
+                <div style="display:flex; justify-content:center; gap:12px; flex-wrap:wrap;">
+                    <a href="/Bookings" class="pch-btn pch-btn-primary">Theo dõi lịch hẹn</a>
+                    <a href="/Bookings/Create" class="pch-btn pch-btn-outline">Đặt thêm lịch mới</a>
+                </div>
+            </div>
+        </div>
+
+        <!-- Summary Sidebar -->
+        <div class="pch-card" style="position:sticky; top:92px;">
+            <h3 style="margin:0 0 14px;">Tóm tắt lịch hẹn</h3>
+            <div style="display:flex; flex-direction:column; gap:10px; font-size:0.93rem;">
+                <div><strong>Thú cưng:</strong> <span id="sumPetName">Chưa chọn</span></div>
+                <div><strong>Chuyên viên:</strong> <span id="sumStaffName">Tự động phân công</span></div>
+                <div><strong>Ngày &amp; Giờ:</strong> <span id="sumDateTime">@Model.DefaultDate • Chưa chọn giờ</span></div>
+                <div style="border-top:1px solid var(--pch-border); padding-top:10px;">
+                    <strong>Dịch vụ đã chọn:</strong>
+                    <ul id="sumServicesList" style="margin:8px 0 0; padding-left:18px; color:var(--pch-text-muted);">
+                        <li>Chưa chọn dịch vụ</li>
+                    </ul>
+                </div>
+                <div style="border-top:1px solid var(--pch-border); padding-top:12px; display:flex; justify-content:space-between;">
+                    <span>Tổng thời lượng:</span>
+                    <strong id="sumDuration">0 phút</strong>
+                </div>
+                <div style="display:flex; justify-content:space-between; font-size:1.15rem;">
+                    <strong>Tổng chi phí:</strong>
+                    <strong style="color:var(--pch-primary);" id="sumPrice">0đ</strong>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Quick Add Pet Modal -->
+<div class="pch-modal-backdrop" id="quickPetModal">
+    <div class="pch-modal">
+        <div class="pch-modal-header">
+            <h3 style="margin:0;">Thêm Nhanh Thú Cưng</h3>
+            <button type="button" class="pch-close-btn" onclick="PetCareUI.closeModal('quickPetModal')">×</button>
+        </div>
+        <div class="pch-form-group">
+            <label class="pch-label">Tên thú cưng *</label>
+            <input type="text" id="qpName" class="pch-input" placeholder="Bông, Milo..." />
+        </div>
+        <div class="pch-grid-2">
+            <div class="pch-form-group">
+                <label class="pch-label">Loài *</label>
+                <select id="qpSpecies" class="pch-select">
+                    <option value="Chó">Chó</option>
+                    <option value="Mèo">Mèo</option>
+                    <option value="Khác">Khác</option>
+                </select>
+            </div>
+            <div class="pch-form-group">
+                <label class="pch-label">Giống</label>
+                <input type="text" id="qpBreed" class="pch-input" placeholder="Poodle, Mèo ta..." />
+            </div>
+        </div>
+        <div class="pch-grid-2">
+            <div class="pch-form-group">
+                <label class="pch-label">Giới tính</label>
+                <select id="qpGender" class="pch-select">
+                    <option value="Đực">Đực</option>
+                    <option value="Cái">Cái</option>
+                </select>
+            </div>
+            <div class="pch-form-group">
+                <label class="pch-label">Cân nặng (kg)</label>
+                <input type="number" step="0.1" id="qpWeight" class="pch-input" placeholder="4.2" />
+            </div>
+        </div>
+        <div style="display:flex; justify-content:flex-end; gap:10px;">
+            <button type="button" class="pch-btn pch-btn-outline" onclick="PetCareUI.closeModal('quickPetModal')">Đóng</button>
+            <button type="button" class="pch-btn pch-btn-primary" onclick="quickCreatePet()">Lưu &amp; Chọn</button>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+const bookingState = {
+    petId: @(Model.PreselectedPetId ?? (Model.Pets.FirstOrDefault()?.Id ?? 0)),
+    petName: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(
+        Model.PreselectedPetId.HasValue
+            ? (Model.Pets.FirstOrDefault(p => p.Id == Model.PreselectedPetId.Value)?.Name ?? "Chưa chọn")
+            : (Model.Pets.FirstOrDefault()?.Name ?? "Chưa chọn")
+    )),
+    timeSlot: ''
+};
+
+document.addEventListener('DOMContentLoaded', () => {
+    if (bookingState.petId > 0) {
+        const radio = document.querySelector(`input[name="selectedPetId"][value="${bookingState.petId}"]`);
+        if (radio) radio.checked = true;
+        onPetSelected(bookingState.petId, bookingState.petName);
+    }
+    recalculateSummary();
+    loadAvailableSlots();
+});
+
+function onPetSelected(id, name) {
+    bookingState.petId = id;
+    bookingState.petName = name;
+    document.getElementById('sumPetName').textContent = name;
+    document.querySelectorAll('[data-pet-card]').forEach(c => {
+        c.style.borderColor = c.getAttribute('data-pet-card') == String(id) ? 'var(--pch-primary)' : 'var(--pch-border)';
+    });
+}
+
+function onStaffChanged() {
+    const sel = document.getElementById('staffSelect');
+    document.getElementById('sumStaffName').textContent = sel.value ? sel.options[sel.selectedIndex].text : 'Tự động phân công';
+    loadAvailableSlots();
+}
+
+function recalculateSummary() {
+    const checked = Array.from(document.querySelectorAll('.svc-checkbox:checked'));
+    const list = document.getElementById('sumServicesList');
+    let total = 0;
+    let duration = 0;
+    if (checked.length === 0) {
+        list.innerHTML = '<li>Chưa chọn dịch vụ</li>';
+    } else {
+        list.innerHTML = checked.map(cb => {
+            const p = Number(cb.dataset.price || 0);
+            const d = Number(cb.dataset.duration || 0);
+            total += p;
+            duration += d;
+            return `<li>${cb.dataset.name} (${PetCareUI.formatCurrency(p)})</li>`;
+        }).join('');
+    }
+    document.getElementById('sumDuration').textContent = `${duration} phút`;
+    document.getElementById('sumPrice').textContent = PetCareUI.formatCurrency(total);
+}
+
+function goStep(step) {
+    if (step >= 2 && (!bookingState.petId || bookingState.petId <= 0)) {
+        PetCareUI.toast('Vui lòng chọn hoặc thêm một thú cưng trước!', 'error');
+        return;
+    }
+    if (step === 3) {
+        const checked = document.querySelectorAll('.svc-checkbox:checked');
+        if (checked.length === 0) {
+            PetCareUI.toast('Vui lòng chọn ít nhất 1 dịch vụ!', 'error');
+            return;
+        }
+        loadAvailableSlots();
+    }
+    [1, 2, 3].forEach(i => {
+        document.getElementById(`wizardStep${i}`).style.display = i === step ? 'block' : 'none';
+        const tab = document.getElementById(`stepTab${i}`);
+        tab.classList.remove('active', 'done');
+        if (i === step) tab.classList.add('active');
+        else if (i < step) tab.classList.add('done');
+    });
+}
+
+async function loadAvailableSlots() {
+    const dateVal = document.getElementById('appointmentDate').value;
+    const staffId = document.getElementById('staffSelect').value;
+    const container = document.getElementById('slotsContainer');
+    document.getElementById('sumDateTime').textContent = `${dateVal} • ${bookingState.timeSlot || 'Chưa chọn giờ'}`;
+    if (!dateVal) return;
+
+    try {
+        let url = `${PetCareUI.getApiBaseUrl()}/api/appointments/available-slots?date=${encodeURIComponent(dateVal)}`;
+        if (staffId) url += `&staffId=${encodeURIComponent(staffId)}`;
+        const resp = await fetch(url);
+        if (!resp.ok) throw new Error('Không thể tải khung giờ');
+        const slots = await resp.json();
+
+        container.innerHTML = slots.map(s => `
+            <button type="button"
+                    class="pch-slot-btn ${bookingState.timeSlot === s.timeSlot && s.isAvailable ? 'selected' : ''}"
+                    ${s.isAvailable ? '' : 'disabled'}
+                    onclick="selectSlot('${s.timeSlot}')">
+                <div>${s.timeSlot}</div>
+                <small style="font-weight:500;">${s.isAvailable ? 'Còn trống' : 'Đã kín'}</small>
+            </button>
+        `).join('');
+
+        if (bookingState.timeSlot) {
+            const match = slots.find(x => x.timeSlot === bookingState.timeSlot && x.isAvailable);
+            if (!match) bookingState.timeSlot = '';
+        }
+    } catch (err) {
+        container.innerHTML = `<div style="color:var(--pch-danger);">Lỗi tải khung giờ: ${err.message}</div>`;
+    }
+}
+
+function selectSlot(slot) {
+    bookingState.timeSlot = slot;
+    const dateVal = document.getElementById('appointmentDate').value;
+    document.getElementById('sumDateTime').textContent = `${dateVal} • ${slot}`;
+    loadAvailableSlots();
+}
+
+async function quickCreatePet() {
+    const name = document.getElementById('qpName').value.trim();
+    const species = document.getElementById('qpSpecies').value;
+    const breed = document.getElementById('qpBreed').value.trim();
+    const gender = document.getElementById('qpGender').value;
+    const weightVal = document.getElementById('qpWeight').value;
+
+    if (!name) {
+        PetCareUI.toast('Vui lòng nhập tên thú cưng.', 'error');
+        return;
+    }
+
+    const token = await PetCareUI.getAuthToken();
+    const resp = await fetch(`${PetCareUI.getApiBaseUrl()}/api/pets`, {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${token}`
+        },
+        body: JSON.stringify({
+            name,
+            species,
+            breed: breed || null,
+            gender,
+            weightKg: weightVal ? Number(weightVal) : null
+        })
+    });
+
+    if (!resp.ok) {
+        const msg = await PetCareUI.extractError(resp, 'Không thể thêm thú cưng.');
+        PetCareUI.toast(msg, 'error');
+        return;
+    }
+
+    const data = await resp.json();
+
+    const noWarn = document.getElementById('noPetsWarning');
+    if (noWarn) noWarn.remove();
+
+    const grid = document.getElementById('petSelectorGrid');
+    const avatar = species === 'Mèo' ? '/images/pet-cat.jpg' : (species === 'Chó' ? '/images/pet-dog.jpg' : '/images/pet-other.jpg');
+    const label = document.createElement('label');
+    label.className = 'pch-card';
+    label.setAttribute('data-pet-card', data.id);
+    label.setAttribute('data-species', data.species || 'Chó');
+    label.setAttribute('data-weight', data.weightKg || '');
+    label.setAttribute('data-age-months', '12');
+    label.setAttribute('data-notes', data.medicalNotes || '');
+    label.style = 'padding:14px; cursor:pointer; display:flex; gap:12px; align-items:center; border-width:2px; border-color:var(--pch-primary);';
+    label.innerHTML = `
+        <input type="radio" name="selectedPetId" value="${data.id}" checked />
+        <img src="${avatar}" alt="${data.name}" class="pch-pet-avatar-sm" />
+        <div>
+            <div style="font-weight:800;">${data.name}</div>
+            <div style="font-size:0.84rem; color:var(--pch-text-muted);">${data.species}${data.breed ? ' • ' + data.breed : ''}</div>
+        </div>
+    `;
+    label.querySelector('input').addEventListener('change', () => onPetSelected(data.id, data.name));
+    grid.appendChild(label);
+    onPetSelected(data.id, data.name);
+    PetCareUI.closeModal('quickPetModal');
+    PetCareUI.toast(`Đã thêm bé ${data.name}!`, 'success');
+}
+
+async function submitBooking() {
+    const errBox = document.getElementById('bookingErrorBox');
+    errBox.style.display = 'none';
+
+    const serviceIds = Array.from(document.querySelectorAll('.svc-checkbox:checked')).map(cb => Number(cb.value));
+    const dateVal = document.getElementById('appointmentDate').value;
+    const staffIdVal = document.getElementById('staffSelect').value;
+    const notes = document.getElementById('customerNotes').value.trim();
+
+    if (!bookingState.petId || serviceIds.length === 0 || !dateVal || !bookingState.timeSlot) {
+        errBox.textContent = 'Vui lòng chọn đầy đủ thú cưng, dịch vụ, ngày và khung giờ!';
+        errBox.style.display = 'block';
+        return;
+    }
+
+    const btn = document.getElementById('confirmBookingBtn');
+    btn.disabled = true;
+    btn.textContent = 'Đang xử lý...';
+
+    try {
+        const token = await PetCareUI.getAuthToken();
+        const resp = await fetch(`${PetCareUI.getApiBaseUrl()}/api/appointments`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'Authorization': `Bearer ${token}`
+            },
+            body: JSON.stringify({
+                petId: bookingState.petId,
+                staffId: staffIdVal ? Number(staffIdVal) : null,
+                appointmentDate: dateVal,
+                timeSlot: bookingState.timeSlot,
+                serviceIds,
+                customerNotes: notes || null
+            })
+        });
+
+        if (!resp.ok) {
+            errBox.textContent = await PetCareUI.extractError(resp, 'Đặt lịch thất bại. Vui lòng kiểm tra lại.');
+            errBox.style.display = 'block';
+            loadAvailableSlots();
+            return;
+        }
+
+        const data = await resp.json();
+
+        [1, 2, 3].forEach(i => {
+            document.getElementById(`wizardStep${i}`).style.display = 'none';
+            document.getElementById(`stepTab${i}`).classList.add('done');
+        });
+        document.getElementById('createdBookingCode').textContent = data.bookingCode;
+        document.getElementById('wizardSuccess').style.display = 'block';
+        PetCareUI.toast('Đặt lịch hẹn thành công!', 'success');
+    } catch (err) {
+        errBox.textContent = 'Không thể kết nối đến API đặt lịch.';
+        errBox.style.display = 'block';
+    } finally {
+        btn.disabled = false;
+        btn.textContent = 'Xác nhận đặt lịch';
+    }
+}
+
+async function runBookingAiRecommend() {
+    const btn = document.getElementById('btnAiRecommend');
+    const out = document.getElementById('aiRecommendResult');
+    const symptom = document.getElementById('aiSymptomInput').value.trim();
+
+    const selectedCard = bookingState.petId
+        ? document.querySelector(`[data-pet-card="${bookingState.petId}"]`)
+        : null;
+
+    const species = selectedCard ? (selectedCard.getAttribute('data-species') || 'Chó') : 'Chó';
+    const weightAttr = selectedCard ? selectedCard.getAttribute('data-weight') : '';
+    const ageAttr = selectedCard ? selectedCard.getAttribute('data-age-months') : '';
+    const petNotes = selectedCard ? (selectedCard.getAttribute('data-notes') || '') : '';
+    const combinedNotes = [symptom, petNotes].filter(Boolean).join('. ');
+
+    btn.disabled = true;
+    btn.textContent = 'Đang phân tích ML.NET...';
+    out.style.display = 'block';
+    out.innerHTML = '<div style="color:var(--pch-text-muted); font-size:0.9rem;">Đang chạy mô hình ML.NET gợi ý dịch vụ...</div>';
+
+    try {
+        const resp = await fetch(`${PetCareUI.getApiBaseUrl()}/api/ml/recommend-services`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                petId: bookingState.petId > 0 ? bookingState.petId : null,
+                species,
+                weightKg: weightAttr ? Number(weightAttr) : null,
+                ageMonths: ageAttr ? Number(ageAttr) : null,
+                notes: combinedNotes || null
+            })
+        });
+
+        if (!resp.ok) {
+            const msg = await PetCareUI.extractError(resp, 'Không thể lấy gợi ý AI.');
+            out.innerHTML = `<div class="pch-alert pch-alert-danger" style="margin:0;">${PetCareUI.escapeHtml(msg)}</div>`;
+            return;
+        }
+
+        const data = await resp.json();
+        const recs = Array.isArray(data.recommendations) ? data.recommendations.slice(0, 3) : [];
+        const confText = PetCareUI.formatPercent(data.confidence);
+
+        const cardsHtml = recs.map(r => {
+            const cb = document.querySelector(`.svc-checkbox[value="${r.serviceId}"]`);
+            const isChecked = cb ? cb.checked : false;
+            return `
+                <div class="pch-card" style="padding:14px; display:flex; flex-direction:column; gap:8px;">
+                    <div style="display:flex; justify-content:space-between; gap:8px; align-items:start;">
+                        <strong style="font-size:0.95rem;">${PetCareUI.escapeHtml(r.name)}</strong>
+                        <span class="pch-badge pch-badge-secondary">${PetCareUI.escapeHtml(r.categoryName)}</span>
+                    </div>
+                    <div style="font-size:0.82rem; color:var(--pch-text-muted); flex:1;">${PetCareUI.escapeHtml(r.reason || '')}</div>
+                    <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-top:4px;">
+                        <span class="pch-price" style="font-size:1rem;">${PetCareUI.formatCurrency(r.price)} <small style="color:var(--pch-text-muted); font-weight:600;">(${r.durationMinutes}p)</small></span>
+                        <button type="button" class="pch-btn ${isChecked ? 'pch-btn-secondary' : 'pch-btn-primary'} pch-btn-sm"
+                                data-ai-pick="${r.serviceId}"
+                                onclick="toggleAiRecommendedService(${r.serviceId}, this)">
+                            ${isChecked ? 'Đã chọn ✓' : 'Chọn ngay'}
+                        </button>
+                    </div>
+                </div>`;
+        }).join('');
+
+        out.innerHTML = `
+            <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:10px;">
+                <span class="pch-badge pch-badge-primary">Nhóm đề xuất: ${PetCareUI.escapeHtml(data.predictedCategoryName || data.predictedCategorySlug)}</span>
+                <span class="pch-badge pch-badge-secondary">Độ tin cậy: ${confText}</span>
+                <span style="font-size:0.86rem; color:var(--pch-text-muted);">${PetCareUI.escapeHtml(data.explanation || '')}</span>
+            </div>
+            <div class="pch-grid-3" style="gap:12px;">${cardsHtml}</div>`;
+    } catch (_) {
+        out.innerHTML = '<div class="pch-alert pch-alert-danger" style="margin:0;">Không thể kết nối đến máy chủ ML.NET.</div>';
+    } finally {
+        btn.disabled = false;
+        btn.textContent = '✨ Gợi ý dịch vụ phù hợp';
+    }
+}
+
+function toggleAiRecommendedService(serviceId, btnEl) {
+    const cb = document.querySelector(`.svc-checkbox[value="${serviceId}"]`);
+    if (!cb) {
+        PetCareUI.toast('Không tìm thấy dịch vụ này trong danh sách.', 'error');
+        return;
+    }
+    cb.checked = !cb.checked;
+    recalculateSummary();
+    if (btnEl) {
+        btnEl.textContent = cb.checked ? 'Đã chọn ✓' : 'Chọn ngay';
+        btnEl.classList.toggle('pch-btn-secondary', cb.checked);
+        btnEl.classList.toggle('pch-btn-primary', !cb.checked);
+    }
+    PetCareUI.toast(cb.checked ? `Đã thêm "${cb.dataset.name}" vào lịch hẹn.` : `Đã bỏ chọn "${cb.dataset.name}".`, 'success');
+}
+</script>
+}

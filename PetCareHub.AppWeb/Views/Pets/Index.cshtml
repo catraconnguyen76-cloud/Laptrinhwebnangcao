@@ -1,0 +1,222 @@
+@model PetsIndexViewModel
+@{
+    ViewData["Title"] = "Thú cưng của tôi";
+}
+
+<div class="pch-container pch-section">
+    <div class="pch-section-header">
+        <div>
+            <h1 class="pch-section-title">Hồ Sơ Thú Cưng</h1>
+            <p class="pch-section-sub">Quản lý thông tin, cân nặng, lưu ý y tế và lịch sử tiêm phòng</p>
+        </div>
+        <button type="button" class="pch-btn pch-btn-primary" onclick="PetCareUI.openModal('createPetModal')">+ Thêm thú cưng</button>
+    </div>
+
+    <div class="pch-card" style="margin-bottom: 22px;">
+        <form method="get" action="/Pets" style="display:flex; flex-wrap:wrap; gap:12px; align-items:center;">
+            <input type="text" name="search" value="@Model.Search" class="pch-input" style="max-width:280px;" placeholder="Tìm tên bé hoặc giống..." />
+            <select name="species" class="pch-select" style="max-width:180px;">
+                <option value="">Tất cả loài</option>
+                <option value="Chó" selected="@(Model.SpeciesFilter == "Chó")">Chó</option>
+                <option value="Mèo" selected="@(Model.SpeciesFilter == "Mèo")">Mèo</option>
+                <option value="Khác" selected="@(Model.SpeciesFilter == "Khác")">Khác</option>
+            </select>
+            <button type="submit" class="pch-btn pch-btn-secondary pch-btn-sm">Lọc</button>
+            <a href="/Pets" class="pch-btn pch-btn-outline pch-btn-sm">Đặt lại</a>
+        </form>
+    </div>
+
+    @if (!Model.Pets.Any())
+    {
+        <div class="pch-card" style="text-align:center; padding:42px;">
+            <h3 style="margin-top:0;">Chưa có hồ sơ thú cưng nào</h3>
+            <p style="color:var(--pch-text-muted);">Hãy thêm bé cưng đầu tiên để đặt lịch chăm sóc nhanh chóng.</p>
+            <button type="button" class="pch-btn pch-btn-primary" onclick="PetCareUI.openModal('createPetModal')">+ Thêm thú cưng ngay</button>
+        </div>
+    }
+    else
+    {
+        <div class="pch-grid-3">
+            @foreach (var pet in Model.Pets)
+            {
+                <div class="pch-card pch-card-hover" style="display:flex; flex-direction:column; gap:12px;">
+                    <div style="display:flex; gap:14px; align-items:center;">
+                        <img src="@UiHelpers.PetAvatar(pet.Species, pet.AvatarUrl)" alt="@pet.Name" class="pch-pet-avatar" />
+                        <div>
+                            <h3 style="margin:0; font-size:1.2rem; font-weight:800;">@pet.Name</h3>
+                            <div style="font-size:0.88rem; color:var(--pch-text-muted);">
+                                @pet.Species @(string.IsNullOrWhiteSpace(pet.Breed) ? "" : "• " + pet.Breed)
+                            </div>
+                            <span class="pch-badge pch-badge-secondary" style="margin-top:4px;">@(pet.Gender ?? "Chưa rõ")</span>
+                        </div>
+                    </div>
+
+                    <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; font-size:0.88rem; background:var(--pch-surface-muted); padding:10px 12px; border-radius:10px;">
+                        <div><strong>Cân nặng:</strong> @(pet.WeightKg.HasValue ? $"{pet.WeightKg:0.##} kg" : "--")</div>
+                        <div><strong>Ngày sinh:</strong> @(pet.BirthDate.HasValue ? pet.BirthDate.Value.ToString("dd/MM/yyyy") : "--")</div>
+                    </div>
+
+                    @if (!string.IsNullOrWhiteSpace(pet.MedicalNotes))
+                    {
+                        <div style="font-size:0.86rem; color:var(--pch-text-muted);">
+                            <strong>Lưu ý y tế:</strong> @pet.MedicalNotes
+                        </div>
+                    }
+
+                    <div style="display:flex; flex-wrap:wrap; gap:8px; margin-top:auto;">
+                        <a href="/Pets/Details/@pet.Id" class="pch-btn pch-btn-outline pch-btn-sm">Sổ sức khỏe</a>
+                        <a href="/Bookings/Create?petId=@pet.Id" class="pch-btn pch-btn-primary pch-btn-sm">Đặt lịch</a>
+                        <button type="button" class="pch-btn pch-btn-outline pch-btn-sm"
+                                onclick="openEditPet(@pet.Id, '@Html.Raw(System.Text.Encodings.Web.JavaScriptEncoder.Default.Encode(pet.Name))', '@Html.Raw(System.Text.Encodings.Web.JavaScriptEncoder.Default.Encode(pet.Species))', '@Html.Raw(System.Text.Encodings.Web.JavaScriptEncoder.Default.Encode(pet.Breed ?? ""))', '@Html.Raw(System.Text.Encodings.Web.JavaScriptEncoder.Default.Encode(pet.Gender ?? "Đực"))', '@(pet.BirthDate?.ToString("yyyy-MM-dd") ?? "")', '@(pet.WeightKg?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "")', '@Html.Raw(System.Text.Encodings.Web.JavaScriptEncoder.Default.Encode(pet.Color ?? ""))', '@Html.Raw(System.Text.Encodings.Web.JavaScriptEncoder.Default.Encode(pet.MedicalNotes ?? ""))')">
+                            Sửa
+                        </button>
+                        <form method="post" action="/Pets/Delete" style="display:inline;" onsubmit="return confirm('Bạn chắc chắn muốn xóa hồ sơ bé @pet.Name?');">
+                            <input type="hidden" name="id" value="@pet.Id" />
+                            <button type="submit" class="pch-btn pch-btn-danger pch-btn-sm">Xóa</button>
+                        </form>
+                    </div>
+                </div>
+            }
+        </div>
+    }
+</div>
+
+<!-- Modal Create Pet -->
+<div class="pch-modal-backdrop" id="createPetModal">
+    <div class="pch-modal">
+        <div class="pch-modal-header">
+            <h3 style="margin:0;">Thêm Thú Cưng Mới</h3>
+            <button type="button" class="pch-close-btn" onclick="PetCareUI.closeModal('createPetModal')">×</button>
+        </div>
+        <form method="post" action="/Pets/Create">
+            <div class="pch-grid-2">
+                <div class="pch-form-group">
+                    <label class="pch-label">Tên thú cưng *</label>
+                    <input type="text" name="Name" class="pch-input" required placeholder="Milo, Bông..." />
+                </div>
+                <div class="pch-form-group">
+                    <label class="pch-label">Loài *</label>
+                    <select name="Species" class="pch-select">
+                        <option value="Chó">Chó</option>
+                        <option value="Mèo">Mèo</option>
+                        <option value="Khác">Khác</option>
+                    </select>
+                </div>
+            </div>
+            <div class="pch-grid-2">
+                <div class="pch-form-group">
+                    <label class="pch-label">Giống</label>
+                    <input type="text" name="Breed" class="pch-input" placeholder="Corgi, Poodle, Anh lông ngắn..." />
+                </div>
+                <div class="pch-form-group">
+                    <label class="pch-label">Giới tính</label>
+                    <select name="Gender" class="pch-select">
+                        <option value="Đực">Đực</option>
+                        <option value="Cái">Cái</option>
+                    </select>
+                </div>
+            </div>
+            <div class="pch-grid-3">
+                <div class="pch-form-group">
+                    <label class="pch-label">Ngày sinh</label>
+                    <input type="date" name="BirthDate" class="pch-input" />
+                </div>
+                <div class="pch-form-group">
+                    <label class="pch-label">Cân nặng (kg)</label>
+                    <input type="number" step="0.1" min="0.1" name="WeightKg" class="pch-input" placeholder="4.5" />
+                </div>
+                <div class="pch-form-group">
+                    <label class="pch-label">Màu lông</label>
+                    <input type="text" name="Color" class="pch-input" placeholder="Vàng trắng" />
+                </div>
+            </div>
+            <div class="pch-form-group">
+                <label class="pch-label">Ghi chú y tế / Dị ứng</label>
+                <textarea name="MedicalNotes" class="pch-textarea" rows="2" placeholder="Ví dụ: Sợ tiếng máy sấy, dị ứng thịt gà..."></textarea>
+            </div>
+            <div style="display:flex; justify-content:flex-end; gap:10px;">
+                <button type="button" class="pch-btn pch-btn-outline" onclick="PetCareUI.closeModal('createPetModal')">Hủy</button>
+                <button type="submit" class="pch-btn pch-btn-primary">Lưu thú cưng</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Modal Edit Pet -->
+<div class="pch-modal-backdrop" id="editPetModal">
+    <div class="pch-modal">
+        <div class="pch-modal-header">
+            <h3 style="margin:0;">Cập Nhật Hồ Sơ Thú Cưng</h3>
+            <button type="button" class="pch-close-btn" onclick="PetCareUI.closeModal('editPetModal')">×</button>
+        </div>
+        <form method="post" action="/Pets/Edit">
+            <input type="hidden" name="id" id="editPetId" />
+            <div class="pch-grid-2">
+                <div class="pch-form-group">
+                    <label class="pch-label">Tên thú cưng *</label>
+                    <input type="text" name="Name" id="editPetName" class="pch-input" required />
+                </div>
+                <div class="pch-form-group">
+                    <label class="pch-label">Loài *</label>
+                    <select name="Species" id="editPetSpecies" class="pch-select">
+                        <option value="Chó">Chó</option>
+                        <option value="Mèo">Mèo</option>
+                        <option value="Khác">Khác</option>
+                    </select>
+                </div>
+            </div>
+            <div class="pch-grid-2">
+                <div class="pch-form-group">
+                    <label class="pch-label">Giống</label>
+                    <input type="text" name="Breed" id="editPetBreed" class="pch-input" />
+                </div>
+                <div class="pch-form-group">
+                    <label class="pch-label">Giới tính</label>
+                    <select name="Gender" id="editPetGender" class="pch-select">
+                        <option value="Đực">Đực</option>
+                        <option value="Cái">Cái</option>
+                    </select>
+                </div>
+            </div>
+            <div class="pch-grid-3">
+                <div class="pch-form-group">
+                    <label class="pch-label">Ngày sinh</label>
+                    <input type="date" name="BirthDate" id="editPetBirthDate" class="pch-input" />
+                </div>
+                <div class="pch-form-group">
+                    <label class="pch-label">Cân nặng (kg)</label>
+                    <input type="number" step="0.1" min="0.1" name="WeightKg" id="editPetWeightKg" class="pch-input" />
+                </div>
+                <div class="pch-form-group">
+                    <label class="pch-label">Màu lông</label>
+                    <input type="text" name="Color" id="editPetColor" class="pch-input" />
+                </div>
+            </div>
+            <div class="pch-form-group">
+                <label class="pch-label">Ghi chú y tế</label>
+                <textarea name="MedicalNotes" id="editPetMedicalNotes" class="pch-textarea" rows="2"></textarea>
+            </div>
+            <div style="display:flex; justify-content:flex-end; gap:10px;">
+                <button type="button" class="pch-btn pch-btn-outline" onclick="PetCareUI.closeModal('editPetModal')">Hủy</button>
+                <button type="submit" class="pch-btn pch-btn-primary">Cập nhật</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+function openEditPet(id, name, species, breed, gender, birthDate, weightKg, color, medicalNotes) {
+    document.getElementById('editPetId').value = id;
+    document.getElementById('editPetName').value = name;
+    document.getElementById('editPetSpecies').value = species;
+    document.getElementById('editPetBreed').value = breed;
+    document.getElementById('editPetGender').value = gender || 'Đực';
+    document.getElementById('editPetBirthDate').value = birthDate;
+    document.getElementById('editPetWeightKg').value = weightKg;
+    document.getElementById('editPetColor').value = color;
+    document.getElementById('editPetMedicalNotes').value = medicalNotes;
+    PetCareUI.openModal('editPetModal');
+}
+</script>
+}

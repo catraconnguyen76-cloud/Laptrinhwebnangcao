@@ -1,0 +1,291 @@
+@model AdminAppointmentsViewModel
+@{
+    ViewData["Title"] = "Quản lý Lịch hẹn";
+    var statuses = new[]
+    {
+        ("", "Tất cả"),
+        ("Pending", "Chờ xác nhận"),
+        ("Confirmed", "Đã xác nhận"),
+        ("InProgress", "Đang thực hiện"),
+        ("Completed", "Hoàn thành"),
+        ("Cancelled", "Đã hủy")
+    };
+}
+
+<div class="pch-container pch-admin-shell">
+    <partial name="_AdminNav" />
+
+    <div>
+        <div class="pch-section-header" style="margin-bottom: 18px;">
+            <div>
+                <h1 class="pch-section-title" style="font-size: 1.65rem;">Quản Lý Lịch Hẹn</h1>
+                <p class="pch-section-sub">Xác nhận, phân công chuyên viên, chuyển trạng thái và thêm ghi nhận y tế</p>
+            </div>
+        </div>
+
+        <div class="pch-card" style="margin-bottom: 20px;">
+            <div class="pch-pills" style="margin-bottom: 14px;">
+                @foreach (var (code, label) in statuses)
+                {
+                    var isActive = (Model.StatusFilter ?? "") == code;
+                    <a href="/Admin/Appointments?status=@code&date=@Model.DateFilter&search=@Model.Search"
+                       class="pch-pill @(isActive ? "active" : "")">@label</a>
+                }
+            </div>
+            <form method="get" action="/Admin/Appointments" style="display:flex; flex-wrap:wrap; gap:10px; align-items:end;">
+                <input type="hidden" name="status" value="@Model.StatusFilter" />
+                <div>
+                    <label class="pch-label">Tìm kiếm</label>
+                    <input type="text" name="search" value="@Model.Search" class="pch-input" placeholder="Mã lịch, tên khách, tên bé..." />
+                </div>
+                <div>
+                    <label class="pch-label">Theo ngày</label>
+                    <input type="date" name="date" value="@Model.DateFilter" class="pch-input" />
+                </div>
+                <button type="submit" class="pch-btn pch-btn-secondary pch-btn-sm">Lọc dữ liệu</button>
+                <a href="/Admin/Appointments" class="pch-btn pch-btn-outline pch-btn-sm">Đặt lại</a>
+            </form>
+        </div>
+
+        @if (!Model.Appointments.Items.Any())
+        {
+            <div class="pch-card" style="text-align:center; padding:36px;">
+                <h3 style="margin-top:0;">Không có lịch hẹn phù hợp</h3>
+                <p style="color:var(--pch-text-muted);">Thử thay đổi bộ lọc trạng thái hoặc ngày hẹn.</p>
+            </div>
+        }
+        else
+        {
+            <div class="pch-table-wrap">
+                <table class="pch-table">
+                    <thead>
+                        <tr>
+                            <th>Mã &amp; Ngày</th>
+                            <th>Khách hàng &amp; Bé</th>
+                            <th>Dịch vụ</th>
+                            <th>Chuyên viên</th>
+                            <th>Tổng tiền</th>
+                            <th>Trạng thái</th>
+                            <th>Thao tác</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var ap in Model.Appointments.Items)
+                        {
+                            <tr>
+                                <td>
+                                    <strong>@ap.BookingCode</strong>
+                                    <div style="font-size:0.82rem; color:var(--pch-text-muted);">@ap.AppointmentDate.ToString("dd/MM/yyyy") • @ap.TimeSlot</div>
+                                </td>
+                                <td>
+                                    <div style="font-weight:700;">@ap.CustomerName</div>
+                                    <div style="font-size:0.82rem; color:var(--pch-text-muted);">@(ap.CustomerPhone ?? "--")</div>
+                                    <div style="font-size:0.84rem; margin-top:2px;">Bé: <strong>@ap.PetName</strong> (@ap.PetSpecies)</div>
+                                </td>
+                                <td style="max-width:220px;">
+                                    <div style="font-size:0.86rem;">@string.Join(", ", ap.Items.Select(i => i.ServiceName))</div>
+                                    @if (!string.IsNullOrWhiteSpace(ap.CustomerNotes))
+                                    {
+                                        <div style="font-size:0.78rem; color:var(--pch-text-muted); margin-top:3px;">Ghi chú: @ap.CustomerNotes</div>
+                                    }
+                                    @if (!string.IsNullOrWhiteSpace(ap.StaffNotes))
+                                    {
+                                        <div style="font-size:0.78rem; color:var(--pch-secondary-dark); margin-top:2px;">NV: @ap.StaffNotes</div>
+                                    }
+                                </td>
+                                <td>@(ap.StaffName ?? "Chưa phân công")</td>
+                                <td>
+                                    <strong style="color:var(--pch-primary);">@UiHelpers.FormatVnd(ap.TotalPrice)</strong>
+                                    <div style="font-size:0.78rem; color:var(--pch-text-muted);">@ap.TotalDurationMinutes phút</div>
+                                </td>
+                                <td>
+                                    <span class="pch-badge @UiHelpers.StatusBadgeClass(ap.Status)">@UiHelpers.StatusLabel(ap.Status)</span>
+                                </td>
+                                <td>
+                                    <div style="display:flex; flex-direction:column; gap:6px; min-width:130px;">
+                                        @if (ap.Status == "Pending")
+                                        {
+                                            <form method="post" action="/Admin/UpdateAppointmentStatus">
+                                                <input type="hidden" name="id" value="@ap.Id" />
+                                                <input type="hidden" name="status" value="Confirmed" />
+                                                <input type="hidden" name="staffId" value="@ap.StaffId" />
+                                                <button type="submit" class="pch-btn pch-btn-secondary pch-btn-sm" style="width:100%;">Xác nhận</button>
+                                            </form>
+                                        }
+                                        @if (ap.Status == "Confirmed")
+                                        {
+                                            <form method="post" action="/Admin/UpdateAppointmentStatus">
+                                                <input type="hidden" name="id" value="@ap.Id" />
+                                                <input type="hidden" name="status" value="InProgress" />
+                                                <input type="hidden" name="staffId" value="@ap.StaffId" />
+                                                <button type="submit" class="pch-btn pch-btn-primary pch-btn-sm" style="width:100%;">Bắt đầu</button>
+                                            </form>
+                                        }
+                                        @if (ap.Status == "InProgress")
+                                        {
+                                            <form method="post" action="/Admin/UpdateAppointmentStatus">
+                                                <input type="hidden" name="id" value="@ap.Id" />
+                                                <input type="hidden" name="status" value="Completed" />
+                                                <input type="hidden" name="staffId" value="@ap.StaffId" />
+                                                <button type="submit" class="pch-btn pch-btn-secondary pch-btn-sm" style="width:100%;">Hoàn thành</button>
+                                            </form>
+                                        }
+                                        @if (ap.Status is "Pending" or "Confirmed" or "InProgress")
+                                        {
+                                            <button type="button" class="pch-btn pch-btn-outline pch-btn-sm"
+                                                    onclick="openUpdateStatusModal(@ap.Id, '@ap.BookingCode', '@ap.Status', '@(ap.StaffId?.ToString() ?? "")', '@Html.Raw(System.Text.Encodings.Web.JavaScriptEncoder.Default.Encode(ap.StaffNotes ?? ""))')">
+                                                Phân công / Ghi chú
+                                            </button>
+                                            <form method="post" action="/Admin/UpdateAppointmentStatus" onsubmit="return confirm('Xác nhận hủy lịch hẹn @ap.BookingCode?');">
+                                                <input type="hidden" name="id" value="@ap.Id" />
+                                                <input type="hidden" name="status" value="Cancelled" />
+                                                <button type="submit" class="pch-btn pch-btn-danger pch-btn-sm" style="width:100%;">Hủy lịch</button>
+                                            </form>
+                                        }
+                                        <button type="button" class="pch-btn pch-btn-outline pch-btn-sm"
+                                                onclick="openQuickHealthModal(@ap.Id, @ap.PetId, '@Html.Raw(System.Text.Encodings.Web.JavaScriptEncoder.Default.Encode(ap.PetName))', '@ap.BookingCode')">
+                                            + Hồ sơ y tế
+                                        </button>
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+
+            @if (Model.Appointments.TotalPages > 1)
+            {
+                <div style="display:flex; justify-content:center; gap:8px; margin-top:20px; flex-wrap:wrap;">
+                    @for (int p = 1; p <= Model.Appointments.TotalPages; p++)
+                    {
+                        <a href="/Admin/Appointments?status=@Model.StatusFilter&date=@Model.DateFilter&search=@Model.Search&page=@p"
+                           class="pch-pill @(p == Model.Page ? "active" : "")">Trang @p</a>
+                    }
+                </div>
+            }
+        }
+    </div>
+</div>
+
+<!-- Modal Update Status & Assign Staff -->
+<div class="pch-modal-backdrop" id="updateStatusModal">
+    <div class="pch-modal">
+        <div class="pch-modal-header">
+            <h3 style="margin:0;">Cập Nhật Lịch Hẹn <span id="usCode"></span></h3>
+            <button type="button" class="pch-close-btn" onclick="PetCareUI.closeModal('updateStatusModal')">×</button>
+        </div>
+        <form method="post" action="/Admin/UpdateAppointmentStatus">
+            <input type="hidden" name="id" id="usId" />
+            <div class="pch-form-group">
+                <label class="pch-label">Trạng thái mới</label>
+                <select name="status" id="usStatus" class="pch-select" required></select>
+            </div>
+            <div class="pch-form-group">
+                <label class="pch-label">Phân công chuyên viên / bác sĩ</label>
+                <select name="staffId" id="usStaffId" class="pch-select">
+                    <option value="">Chưa phân công</option>
+                    @foreach (var st in Model.StaffMembers)
+                    {
+                        <option value="@st.Id">@st.FullName — @st.Specialization</option>
+                    }
+                </select>
+            </div>
+            <div class="pch-form-group">
+                <label class="pch-label">Ghi chú nhân viên</label>
+                <textarea name="staffNotes" id="usStaffNotes" class="pch-textarea" rows="3" placeholder="Tình trạng bé, dặn dò sau dịch vụ..."></textarea>
+            </div>
+            <div style="display:flex; justify-content:flex-end; gap:10px;">
+                <button type="button" class="pch-btn pch-btn-outline" onclick="PetCareUI.closeModal('updateStatusModal')">Đóng</button>
+                <button type="submit" class="pch-btn pch-btn-primary">Lưu cập nhật</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Modal Quick Add Health Record -->
+<div class="pch-modal-backdrop" id="quickHealthModal">
+    <div class="pch-modal">
+        <div class="pch-modal-header">
+            <h3 style="margin:0;">Thêm Hồ Sơ Sức Khỏe — <span id="qhPetLabel"></span></h3>
+            <button type="button" class="pch-close-btn" onclick="PetCareUI.closeModal('quickHealthModal')">×</button>
+        </div>
+        <form method="post" action="/Admin/QuickAddHealthRecord">
+            <input type="hidden" name="AppointmentId" id="qhAppointmentId" />
+            <input type="hidden" name="PetId" id="qhPetId" />
+            <div class="pch-grid-2">
+                <div class="pch-form-group">
+                    <label class="pch-label">Loại hồ sơ *</label>
+                    <select name="RecordType" class="pch-select">
+                        <option value="Checkup">Khám tổng quát</option>
+                        <option value="Vaccination">Tiêm phòng</option>
+                        <option value="GroomingNote">Ghi chú Grooming</option>
+                        <option value="Deworming">Tẩy giun / Ký sinh</option>
+                    </select>
+                </div>
+                <div class="pch-form-group">
+                    <label class="pch-label">Cân nặng đo được (kg)</label>
+                    <input type="number" step="0.1" min="0.1" name="WeightKg" class="pch-input" placeholder="4.5" />
+                </div>
+            </div>
+            <div class="pch-form-group">
+                <label class="pch-label">Tiêu đề *</label>
+                <input type="text" name="Title" class="pch-input" required placeholder="VD: Tiêm phòng 7 bệnh, Khám da liễu..." />
+            </div>
+            <div class="pch-form-group">
+                <label class="pch-label">Chẩn đoán / Ghi nhận</label>
+                <textarea name="Diagnosis" class="pch-textarea" rows="2"></textarea>
+            </div>
+            <div class="pch-form-group">
+                <label class="pch-label">Xử lý / Thuốc / Dặn dò</label>
+                <textarea name="Treatment" class="pch-textarea" rows="2"></textarea>
+            </div>
+            <div class="pch-form-group">
+                <label class="pch-label">Ngày nhắc lịch tiếp theo</label>
+                <input type="date" name="NextDueDate" class="pch-input" />
+            </div>
+            <div style="display:flex; justify-content:flex-end; gap:10px;">
+                <button type="button" class="pch-btn pch-btn-outline" onclick="PetCareUI.closeModal('quickHealthModal')">Hủy</button>
+                <button type="submit" class="pch-btn pch-btn-primary">Lưu hồ sơ</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+const transitionOptions = {
+    Pending: [
+        { value: 'Confirmed', label: 'Đã xác nhận' },
+        { value: 'Cancelled', label: 'Đã hủy' }
+    ],
+    Confirmed: [
+        { value: 'InProgress', label: 'Đang thực hiện' },
+        { value: 'Cancelled', label: 'Đã hủy' }
+    ],
+    InProgress: [
+        { value: 'Completed', label: 'Hoàn thành' },
+        { value: 'Cancelled', label: 'Đã hủy' }
+    ]
+};
+
+function openUpdateStatusModal(id, code, currentStatus, staffId, staffNotes) {
+    document.getElementById('usId').value = id;
+    document.getElementById('usCode').textContent = code;
+    document.getElementById('usStaffId').value = staffId || '';
+    document.getElementById('usStaffNotes').value = staffNotes || '';
+
+    const sel = document.getElementById('usStatus');
+    const opts = transitionOptions[currentStatus] || [];
+    sel.innerHTML = opts.map(o => `<option value="${o.value}">${o.label}</option>`).join('');
+    PetCareUI.openModal('updateStatusModal');
+}
+
+function openQuickHealthModal(appointmentId, petId, petName, code) {
+    document.getElementById('qhAppointmentId').value = appointmentId;
+    document.getElementById('qhPetId').value = petId;
+    document.getElementById('qhPetLabel').textContent = `${petName} (${code})`;
+    PetCareUI.openModal('quickHealthModal');
+}
+</script>
+}

@@ -1,0 +1,336 @@
+@inject PetCareApiClient ApiClient
+@model AdminServicesViewModel
+@{
+    ViewData["Title"] = "Quản lý Dịch vụ & Danh mục";
+    var isAdmin = ApiClient.GetCurrentUser()?.Role == "Admin";
+}
+
+<div class="pch-container pch-admin-shell">
+    <partial name="_AdminNav" />
+
+    <div>
+        <div class="pch-section-header" style="margin-bottom: 18px;">
+            <div>
+                <h1 class="pch-section-title" style="font-size: 1.65rem;">Quản Lý Danh Mục &amp; Dịch Vụ</h1>
+                <p class="pch-section-sub">Quản trị bảng giá, thời lượng, nhóm dịch vụ và trạng thái hiển thị</p>
+            </div>
+            @if (isAdmin)
+            {
+                <div style="display:flex; gap:10px; flex-wrap:wrap;">
+                    <button type="button" class="pch-btn pch-btn-outline pch-btn-sm" onclick="openCreateCategory()">+ Thêm danh mục</button>
+                    <button type="button" class="pch-btn pch-btn-primary pch-btn-sm" onclick="openCreateService()">+ Thêm dịch vụ</button>
+                </div>
+            }
+        </div>
+
+        @if (!isAdmin)
+        {
+            <div class="pch-alert pch-alert-warning">
+                Bạn đang xem với quyền Nhân viên (Staff). Chỉ Quản trị viên (Admin) mới được thêm, sửa hoặc xóa danh mục và dịch vụ.
+            </div>
+        }
+
+        <!-- Categories Table -->
+        <div class="pch-card" style="margin-bottom: 24px;">
+            <h2 style="margin:0 0 14px; font-size:1.2rem; font-weight:800;">Danh mục dịch vụ (@Model.Categories.Count)</h2>
+            <div class="pch-table-wrap">
+                <table class="pch-table">
+                    <thead>
+                        <tr>
+                            <th>Thứ tự</th>
+                            <th>Tên danh mục</th>
+                            <th>Slug</th>
+                            <th>Số dịch vụ</th>
+                            <th>Trạng thái</th>
+                            @if (isAdmin)
+                            {
+                                <th>Thao tác</th>
+                            }
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var cat in Model.Categories)
+                        {
+                            <tr>
+                                <td>@cat.DisplayOrder</td>
+                                <td>
+                                    <strong>@cat.Name</strong>
+                                    <div style="font-size:0.8rem; color:var(--pch-text-muted);">@cat.Description</div>
+                                </td>
+                                <td><code>@cat.Slug</code></td>
+                                <td>@cat.ServiceCount</td>
+                                <td>
+                                    <span class="pch-badge @(cat.IsActive ? "pch-badge-secondary" : "pch-badge-muted")">
+                                        @(cat.IsActive ? "Hoạt động" : "Tạm ẩn")
+                                    </span>
+                                </td>
+                                @if (isAdmin)
+                                {
+                                    <td>
+                                        <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                                            <button type="button" class="pch-btn pch-btn-outline pch-btn-sm"
+                                                    onclick="openEditCategory(@cat.Id, '@Html.Raw(System.Text.Encodings.Web.JavaScriptEncoder.Default.Encode(cat.Name))', '@Html.Raw(System.Text.Encodings.Web.JavaScriptEncoder.Default.Encode(cat.Slug))', '@Html.Raw(System.Text.Encodings.Web.JavaScriptEncoder.Default.Encode(cat.Description ?? ""))', '@Html.Raw(System.Text.Encodings.Web.JavaScriptEncoder.Default.Encode(cat.IconName ?? ""))', @cat.DisplayOrder, @(cat.IsActive ? "true" : "false"))">
+                                                Sửa
+                                            </button>
+                                            <form method="post" action="/Admin/DeleteCategory" onsubmit="return confirm('Xóa danh mục @cat.Name?');">
+                                                <input type="hidden" name="id" value="@cat.Id" />
+                                                <button type="submit" class="pch-btn pch-btn-danger pch-btn-sm">Xóa</button>
+                                            </form>
+                                        </div>
+                                    </td>
+                                }
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- Services Table -->
+        <div class="pch-card">
+            <h2 style="margin:0 0 14px; font-size:1.2rem; font-weight:800;">Danh sách dịch vụ (@Model.Services.TotalCount)</h2>
+            <div class="pch-table-wrap">
+                <table class="pch-table">
+                    <thead>
+                        <tr>
+                            <th>Dịch vụ</th>
+                            <th>Danh mục</th>
+                            <th>Đối tượng</th>
+                            <th>Giá</th>
+                            <th>Thời lượng</th>
+                            <th>Trạng thái</th>
+                            @if (isAdmin)
+                            {
+                                <th>Thao tác</th>
+                            }
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var svc in Model.Services.Items)
+                        {
+                            <tr>
+                                <td>
+                                    <div style="display:flex; align-items:center; gap:10px;">
+                                        <img src="@(string.IsNullOrWhiteSpace(svc.ImageUrl) ? "/images/service-grooming.jpg" : svc.ImageUrl)" alt="@svc.Name" class="pch-admin-thumb" />
+                                        <div>
+                                            <strong>@svc.Name</strong>
+                                            @if (svc.IsFeatured)
+                                            {
+                                                <span class="pch-badge pch-badge-primary" style="margin-left:4px;">Nổi bật</span>
+                                            }
+                                            <div style="font-size:0.8rem; color:var(--pch-text-muted);">★ @svc.AverageRating.ToString("0.0") (@svc.ReviewCount đánh giá)</div>
+                                        </div>
+                                    </div>
+                                </td>
+                                <td>@svc.CategoryName</td>
+                                <td>@UiHelpers.PetTypeLabel(svc.PetTypeTarget)</td>
+                                <td><strong style="color:var(--pch-primary);">@UiHelpers.FormatVnd(svc.Price)</strong></td>
+                                <td>@svc.DurationMinutes phút</td>
+                                <td>
+                                    <span class="pch-badge @(svc.IsActive ? "pch-badge-secondary" : "pch-badge-muted")">
+                                        @(svc.IsActive ? "Đang mở" : "Tạm ngưng")
+                                    </span>
+                                </td>
+                                @if (isAdmin)
+                                {
+                                    <td>
+                                        <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                                            <button type="button" class="pch-btn pch-btn-outline pch-btn-sm"
+                                                    onclick="openEditService(@svc.Id, @svc.CategoryId, '@Html.Raw(System.Text.Encodings.Web.JavaScriptEncoder.Default.Encode(svc.Name))', '@Html.Raw(System.Text.Encodings.Web.JavaScriptEncoder.Default.Encode(svc.Description ?? ""))', @svc.Price.ToString(System.Globalization.CultureInfo.InvariantCulture), @svc.DurationMinutes, '@svc.PetTypeTarget', '@Html.Raw(System.Text.Encodings.Web.JavaScriptEncoder.Default.Encode(svc.ImageUrl ?? "/images/service-grooming.jpg"))', @(svc.IsFeatured ? "true" : "false"), @(svc.IsActive ? "true" : "false"))">
+                                                Sửa
+                                            </button>
+                                            <form method="post" action="/Admin/DeleteService" onsubmit="return confirm('Xóa dịch vụ @svc.Name?');">
+                                                <input type="hidden" name="id" value="@svc.Id" />
+                                                <button type="submit" class="pch-btn pch-btn-danger pch-btn-sm">Xóa</button>
+                                            </form>
+                                        </div>
+                                    </td>
+                                }
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+@if (isAdmin)
+{
+    <!-- Category Modal -->
+    <div class="pch-modal-backdrop" id="categoryModal">
+        <div class="pch-modal">
+            <div class="pch-modal-header">
+                <h3 style="margin:0;" id="catModalTitle">Thêm Danh Mục</h3>
+                <button type="button" class="pch-close-btn" onclick="PetCareUI.closeModal('categoryModal')">×</button>
+            </div>
+            <form method="post" action="/Admin/SaveCategory">
+                <input type="hidden" name="id" id="catId" />
+                <div class="pch-form-group">
+                    <label class="pch-label">Tên danh mục *</label>
+                    <input type="text" name="Name" id="catName" class="pch-input" required />
+                </div>
+                <div class="pch-grid-2">
+                    <div class="pch-form-group">
+                        <label class="pch-label">Slug (tùy chọn)</label>
+                        <input type="text" name="Slug" id="catSlug" class="pch-input" placeholder="tam-grooming" />
+                    </div>
+                    <div class="pch-form-group">
+                        <label class="pch-label">Thứ tự hiển thị</label>
+                        <input type="number" name="DisplayOrder" id="catOrder" class="pch-input" value="1" />
+                    </div>
+                </div>
+                <div class="pch-form-group">
+                    <label class="pch-label">Icon Name</label>
+                    <input type="text" name="IconName" id="catIcon" class="pch-input" placeholder="scissors, stethoscope..." />
+                </div>
+                <div class="pch-form-group">
+                    <label class="pch-label">Mô tả</label>
+                    <textarea name="Description" id="catDesc" class="pch-textarea" rows="2"></textarea>
+                </div>
+                <div class="pch-form-group">
+                    <label style="display:flex; align-items:center; gap:8px; cursor:pointer; font-weight:600;">
+                        <input type="checkbox" name="IsActive" id="catActive" value="true" checked />
+                        <input type="hidden" name="IsActive" value="false" />
+                        Hiển thị danh mục này
+                    </label>
+                </div>
+                <div style="display:flex; justify-content:flex-end; gap:10px;">
+                    <button type="button" class="pch-btn pch-btn-outline" onclick="PetCareUI.closeModal('categoryModal')">Hủy</button>
+                    <button type="submit" class="pch-btn pch-btn-primary">Lưu danh mục</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Service Modal -->
+    <div class="pch-modal-backdrop" id="serviceModal">
+        <div class="pch-modal">
+            <div class="pch-modal-header">
+                <h3 style="margin:0;" id="svcModalTitle">Thêm Dịch Vụ</h3>
+                <button type="button" class="pch-close-btn" onclick="PetCareUI.closeModal('serviceModal')">×</button>
+            </div>
+            <form method="post" action="/Admin/SaveService">
+                <input type="hidden" name="id" id="svcId" />
+                <div class="pch-form-group">
+                    <label class="pch-label">Danh mục *</label>
+                    <select name="CategoryId" id="svcCategoryId" class="pch-select" required>
+                        @foreach (var cat in Model.Categories)
+                        {
+                            <option value="@cat.Id">@cat.Name</option>
+                        }
+                    </select>
+                </div>
+                <div class="pch-form-group">
+                    <label class="pch-label">Tên dịch vụ *</label>
+                    <input type="text" name="Name" id="svcName" class="pch-input" required />
+                </div>
+                <div class="pch-grid-3">
+                    <div class="pch-form-group">
+                        <label class="pch-label">Giá (VNĐ) *</label>
+                        <input type="number" min="0" step="1000" name="Price" id="svcPrice" class="pch-input" required />
+                    </div>
+                    <div class="pch-form-group">
+                        <label class="pch-label">Thời lượng (phút) *</label>
+                        <input type="number" min="10" max="1440" name="DurationMinutes" id="svcDuration" class="pch-input" required value="45" />
+                    </div>
+                    <div class="pch-form-group">
+                        <label class="pch-label">Đối tượng *</label>
+                        <select name="PetTypeTarget" id="svcPetType" class="pch-select">
+                            <option value="All">Chó &amp; Mèo</option>
+                            <option value="Dog">Chó</option>
+                            <option value="Cat">Mèo</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="pch-form-group">
+                    <label class="pch-label">Hình minh họa dịch vụ</label>
+                    <select name="ImageUrl" id="svcImage" class="pch-select">
+                        <option value="/images/service-grooming.jpg">Grooming (/images/service-grooming.jpg)</option>
+                        <option value="/images/service-vet.jpg">Thú y (/images/service-vet.jpg)</option>
+                        <option value="/images/service-vaccine.jpg">Tiêm phòng (/images/service-vaccine.jpg)</option>
+                        <option value="/images/service-hotel.jpg">Khách sạn (/images/service-hotel.jpg)</option>
+                        <option value="/images/service-spa.jpg">Spa (/images/service-spa.jpg)</option>
+                    </select>
+                </div>
+                <div class="pch-form-group">
+                    <label class="pch-label">Mô tả chi tiết</label>
+                    <textarea name="Description" id="svcDesc" class="pch-textarea" rows="3"></textarea>
+                </div>
+                <div style="display:flex; gap:20px; margin-bottom:16px; flex-wrap:wrap;">
+                    <label style="display:flex; align-items:center; gap:8px; cursor:pointer; font-weight:600;">
+                        <input type="checkbox" name="IsFeatured" id="svcFeatured" value="true" />
+                        <input type="hidden" name="IsFeatured" value="false" />
+                        Dịch vụ nổi bật
+                    </label>
+                    <label style="display:flex; align-items:center; gap:8px; cursor:pointer; font-weight:600;">
+                        <input type="checkbox" name="IsActive" id="svcActive" value="true" checked />
+                        <input type="hidden" name="IsActive" value="false" />
+                        Đang hoạt động
+                    </label>
+                </div>
+                <div style="display:flex; justify-content:flex-end; gap:10px;">
+                    <button type="button" class="pch-btn pch-btn-outline" onclick="PetCareUI.closeModal('serviceModal')">Hủy</button>
+                    <button type="submit" class="pch-btn pch-btn-primary">Lưu dịch vụ</button>
+                </div>
+            </form>
+        </div>
+    </div>
+}
+
+@section Scripts {
+<script>
+function openCreateCategory() {
+    document.getElementById('catModalTitle').textContent = 'Thêm Danh Mục Mới';
+    document.getElementById('catId').value = '';
+    document.getElementById('catName').value = '';
+    document.getElementById('catSlug').value = '';
+    document.getElementById('catOrder').value = '1';
+    document.getElementById('catIcon').value = '';
+    document.getElementById('catDesc').value = '';
+    document.getElementById('catActive').checked = true;
+    PetCareUI.openModal('categoryModal');
+}
+
+function openEditCategory(id, name, slug, desc, icon, order, isActive) {
+    document.getElementById('catModalTitle').textContent = 'Cập Nhật Danh Mục';
+    document.getElementById('catId').value = id;
+    document.getElementById('catName').value = name;
+    document.getElementById('catSlug').value = slug;
+    document.getElementById('catDesc').value = desc;
+    document.getElementById('catIcon').value = icon;
+    document.getElementById('catOrder').value = order;
+    document.getElementById('catActive').checked = isActive;
+    PetCareUI.openModal('categoryModal');
+}
+
+function openCreateService() {
+    document.getElementById('svcModalTitle').textContent = 'Thêm Dịch Vụ Mới';
+    document.getElementById('svcId').value = '';
+    document.getElementById('svcName').value = '';
+    document.getElementById('svcPrice').value = '200000';
+    document.getElementById('svcDuration').value = '45';
+    document.getElementById('svcPetType').value = 'All';
+    document.getElementById('svcImage').value = '/images/service-grooming.jpg';
+    document.getElementById('svcDesc').value = '';
+    document.getElementById('svcFeatured').checked = false;
+    document.getElementById('svcActive').checked = true;
+    PetCareUI.openModal('serviceModal');
+}
+
+function openEditService(id, catId, name, desc, price, duration, petType, img, isFeatured, isActive) {
+    document.getElementById('svcModalTitle').textContent = 'Cập Nhật Dịch Vụ';
+    document.getElementById('svcId').value = id;
+    document.getElementById('svcCategoryId').value = catId;
+    document.getElementById('svcName').value = name;
+    document.getElementById('svcDesc').value = desc;
+    document.getElementById('svcPrice').value = price;
+    document.getElementById('svcDuration').value = duration;
+    document.getElementById('svcPetType').value = petType;
+    document.getElementById('svcImage').value = img;
+    document.getElementById('svcFeatured').checked = isFeatured;
+    document.getElementById('svcActive').checked = isActive;
+    PetCareUI.openModal('serviceModal');
+}
+</script>
+}

@@ -1,0 +1,37 @@
+@inject PetCareApiClient ApiClient
+@{
+    var currentUser = ApiClient.GetCurrentUser();
+    var currentAction = ViewContext.RouteData.Values["action"]?.ToString() ?? "";
+    var isAdmin = currentUser?.Role == "Admin";
+}
+
+<aside class="pch-admin-nav" aria-label="Menu quản trị">
+    <div style="padding: 8px 12px 10px; border-bottom: 1px solid var(--pch-border); margin-bottom: 4px;">
+        <div style="font-weight: 800; font-size: 0.98rem;">Khu Vực Quản Trị</div>
+        <div style="font-size: 0.8rem; color: var(--pch-text-muted);">@currentUser?.FullName (@UiHelpers.RoleLabel(currentUser?.Role ?? ""))</div>
+    </div>
+    <a href="/Admin/Dashboard" class="pch-admin-link @(currentAction == "Dashboard" ? "active" : "")">
+        Tổng quan hệ thống
+    </a>
+    <a href="/Admin/Appointments" class="pch-admin-link @(currentAction == "Appointments" ? "active" : "")">
+        Quản lý lịch hẹn
+    </a>
+    <a href="/Admin/Services" class="pch-admin-link @(currentAction == "Services" ? "active" : "")">
+        Dịch vụ &amp; Danh mục
+    </a>
+    <a href="/Admin/HealthRecords" class="pch-admin-link @(currentAction == "HealthRecords" ? "active" : "")">
+        Hồ sơ sức khỏe
+    </a>
+    <a href="/Admin/AiInsights" class="pch-admin-link @(currentAction == "AiInsights" ? "active" : "")">
+        Trí tuệ nhân tạo (ML.NET)
+    </a>
+    @if (isAdmin)
+    {
+        <a href="/Admin/Users" class="pch-admin-link @(currentAction == "Users" ? "active" : "")">
+            Quản lý người dùng
+        </a>
+    }
+    <div style="border-top: 1px solid var(--pch-border); margin-top: 6px; padding-top: 8px;">
+        <a href="/" class="pch-admin-link">← Về trang khách hàng</a>
+    </div>
+</aside>

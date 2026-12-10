@@ -1,0 +1,72 @@
+@model LoginViewModel
+@{
+    ViewData["Title"] = "Đăng nhập";
+}
+
+<div class="pch-container pch-section">
+    <div style="max-width: 500px; margin: 0 auto;">
+        <div class="pch-card">
+            <h1 style="margin:0 0 6px; font-size:1.7rem; font-weight:800;">Đăng nhập PetCare Hub</h1>
+            <p style="margin:0 0 22px; color:var(--pch-text-muted);">Quản lý hồ sơ thú cưng và lịch hẹn chăm sóc</p>
+
+            @if (!ViewData.ModelState.IsValid)
+            {
+                <div class="pch-alert pch-alert-danger">
+                    @foreach (var err in ViewData.ModelState.Values.SelectMany(v => v.Errors))
+                    {
+                        <div>@err.ErrorMessage</div>
+                    }
+                </div>
+            }
+
+            <form method="post" action="/Account/Login">
+                <input type="hidden" name="ReturnUrl" value="@Model.ReturnUrl" />
+                <div class="pch-form-group">
+                    <label class="pch-label" for="Email">Email</label>
+                    <input type="email" id="Email" name="Email" value="@Model.Email" class="pch-input" required placeholder="khachhang@petcarehub.vn" />
+                </div>
+                <div class="pch-form-group">
+                    <label class="pch-label" for="Password">Mật khẩu</label>
+                    <input type="password" id="Password" name="Password" class="pch-input" required placeholder="••••••••" />
+                </div>
+                <button type="submit" class="pch-btn pch-btn-primary" style="width:100%;">Đăng nhập</button>
+            </form>
+
+            <div style="margin-top: 24px; padding-top: 18px; border-top: 1px dashed var(--pch-border);">
+                <div style="font-weight:700; font-size:0.9rem; margin-bottom:10px; color:var(--pch-text-muted);">
+                    Đăng nhập nhanh (Demo — mật khẩu <code>Password123!</code>):
+                </div>
+                <div style="display:grid; gap:8px;">
+                    <form method="post" action="/Account/DemoLogin">
+                        <input type="hidden" name="email" value="khachhang@petcarehub.vn" />
+                        <input type="hidden" name="returnUrl" value="@Model.ReturnUrl" />
+                        <button type="submit" class="pch-btn pch-btn-outline pch-btn-sm" style="width:100%; justify-content:space-between;">
+                            <span>Khách hàng (Đặng Thái Nguyên)</span>
+                            <span class="pch-badge pch-badge-primary">Customer</span>
+                        </button>
+                    </form>
+                    <form method="post" action="/Account/DemoLogin">
+                        <input type="hidden" name="email" value="bs.minh@petcarehub.vn" />
+                        <input type="hidden" name="returnUrl" value="@Model.ReturnUrl" />
+                        <button type="submit" class="pch-btn pch-btn-outline pch-btn-sm" style="width:100%; justify-content:space-between;">
+                            <span>Bác sĩ / Nhân viên (BS. Trần Quang Minh)</span>
+                            <span class="pch-badge pch-badge-secondary">Staff</span>
+                        </button>
+                    </form>
+                    <form method="post" action="/Account/DemoLogin">
+                        <input type="hidden" name="email" value="admin@petcarehub.vn" />
+                        <input type="hidden" name="returnUrl" value="@Model.ReturnUrl" />
+                        <button type="submit" class="pch-btn pch-btn-outline pch-btn-sm" style="width:100%; justify-content:space-between;">
+                            <span>Quản trị viên (Nguyễn Quản Trị)</span>
+                            <span class="pch-badge pch-badge-warning">Admin</span>
+                        </button>
+                    </form>
+                </div>
+            </div>
+
+            <div style="margin-top: 18px; text-align:center; font-size:0.92rem;">
+                Chưa có tài khoản? <a href="/Account/Register" style="color:var(--pch-primary); font-weight:700;">Đăng ký ngay</a>
+            </div>
+        </div>
+    </div>
+</div>

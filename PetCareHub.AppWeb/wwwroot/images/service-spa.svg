@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 160" fill="none">
+  <rect width="240" height="160" rx="20" fill="#FCE8EE"/>
+  <circle cx="120" cy="80" r="46" fill="#FFFFFF"/>
+  <!-- Lotus / Spa petals -->
+  <path d="M120 44c14 14 14 38 0 54-14-16-14-40 0-54z" fill="#E86A33"/>
+  <path d="M90 64c18 4 30 22 30 36-18-2-32-16-30-36z" fill="#1E6F5C" fill-opacity="0.8"/>
+  <path d="M150 64c-18 4-30 22-30 36 18-2 32-16 30-36z" fill="#1E6F5C" fill-opacity="0.8"/>
+  <path d="M84 108h72" stroke="#E86A33" stroke-width="5" stroke-linecap="round"/>
+</svg>
