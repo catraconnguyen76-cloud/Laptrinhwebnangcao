@@ -177,13 +177,12 @@ Hệ thống tích hợp trực tiếp **Microsoft.ML (ML.NET)** trong `PetCareH
 
 ---
 
-## 8. Kiểm thử & Build
+## 8. Build & Kiểm tra nhanh
 
 ```powershell
-# Build toàn bộ solution
+# Build toàn bộ solution (.NET 10)
 dotnet build .\PetCareHub.slnx
 
-# Chạy bộ test API & UI (sau khi khởi động API & App_Web hoặc script tự chạy)
-python .\tests\smoke_api.py
-python .\tests\smoke_ui.py
+# Khởi chạy đồng thời API (5201) & App_Web (5202)
+.\run-all.ps1
 ```
