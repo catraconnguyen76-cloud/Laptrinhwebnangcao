@@ -25,11 +25,11 @@
 
 ### Nguyên tắc kiến trúc
 - **`PetCareHub.AppWeb`** **không** tham chiếu EF Core hay `SqlClient`, **không** kết nối trực tiếp cơ sở dữ liệu. Toàn bộ dữ liệu được giao tiếp qua `PetCareApiClient` (`IHttpClientFactory`) và `fetch()` tới `http://localhost:5201/api/...`.
-- **`PetCareHub.Api`** xử lý toàn bộ nghiệp vụ, kiểm tra xung đột khung giờ (double-booking), phân quyền (`Customer`, `Staff`, `Admin`), sinh mã đặt lịch `PC-YYYYMMDD-XXX`, và cung cấp tài liệu OpenAPI tại `/swagger`.
+- **`PetCareHub.Api`** xử lý toàn bộ nghiệp vụ, kiểm tra xung đột khung giờ (double-booking), phân quyền (`Customer`, `Staff`, `Admin`), sinh mã đặt lịch `PC-YYYYMMDD-XXX`, mã hóa đơn `HD-YYYYMMDD-XXX`, và cung cấp tài liệu OpenAPI tại `/swagger`.
 
 ### Cấu trúc thư mục
 - `PetCareHub.slnx` — Solution tổng hợp 2 project.
-- `PetCareHub.Api/` — RESTful API (`Controllers/`, `Data/`, `DTOs/`, `Models/`, `Auth/`, `appsettings.json`).
+- `PetCareHub.Api/` — RESTful API (`Controllers/`, `Services/`, `Repositories/`, `Data/`, `DTOs/`, `Models/`, `Auth/`, `appsettings.json`). Module Khách sạn và Hóa đơn tách 3 lớp Controller → Service → Repository.
 - `PetCareHub.AppWeb/` — Web MVC (`Controllers/`, `Models/`, `Services/PetCareApiClient.cs`, `Views/`, `wwwroot/`).
 - `database/dbPetCareHub.sql` — Script SQL Server tạo schema & dữ liệu mẫu (idempotent).
 - `docs/API_SPEC.md` — Đặc tả chi tiết tất cả API endpoints, request/response DTO và mã trạng thái.
@@ -52,7 +52,7 @@ Chuỗi kết nối mặc định trong `PetCareHub.Api/appsettings.json`:
 }
 ```
 Bạn có thể khởi tạo database theo 1 trong 2 cách:
-1. **Tự động khi chạy API:** `DbInitializer.InitializeAsync()` tự động tạo database `dbPetCareHub` và seed dữ liệu mẫu (6 users, 5 danh mục, 12 dịch vụ, thú cưng, lịch hẹn, hồ sơ sức khỏe, đánh giá) nếu bảng `Users` đang trống.
+1. **Tự động khi chạy API:** `DbInitializer.InitializeAsync()` tự động tạo database `dbPetCareHub` và seed dữ liệu mẫu (6 users, 5 danh mục, 12 dịch vụ, thú cưng, lịch hẹn, hồ sơ sức khỏe, đánh giá) nếu bảng `Users` đang trống. Với database đã có từ trước, `HotelSchemaInitializer` và `InvoiceSchemaInitializer` tự bổ sung bảng `PetRooms`, `Boardings`, `Invoices` và seed phòng, lượt lưu trú, hóa đơn cho các lịch hẹn `Completed` / lượt lưu trú `CheckedOut` sẵn có (một phần đã thu, một phần chờ thu).
 2. **Chạy script SQL thủ công (tùy chọn):**
    ```powershell
    sqlcmd -S .\SQLEXPRESS -U sa -P 12345 -C -i .\database\dbPetCareHub.sql
@@ -121,6 +121,7 @@ Xem đặc tả đầy đủ tại [`docs/API_SPEC.md`](docs/API_SPEC.md).
 | **Reviews** | `GET /api/reviews`, `POST/DELETE /api/reviews` | Công khai / `[Authorize]` |
 | **Users** | `GET /api/users/staff`, `GET /api/users`, `PATCH /api/users/{id}/role` | Công khai (`staff`) / `Admin` |
 | **Pet Hotel** | `GET /api/pet-rooms`, `GET /api/pet-rooms/available`, `POST/PUT/DELETE /api/pet-rooms`, `GET/POST /api/boardings`, `PATCH /api/boardings/{id}/status` | Công khai (xem phòng) / `[Authorize]` / `Admin` (quản lý phòng) |
+| **Invoices** | `GET /api/invoices`, `GET /api/invoices/{id}`, `PATCH /api/invoices/{id}/pay`, `PATCH /api/invoices/{id}/cancel` | `[Authorize]` (Customer chỉ xem của mình) / `Staff,Admin` (thu tiền) / `Admin` (hủy) |
 | **Dashboard** | `GET /api/dashboard/summary` | `Admin,Staff` |
 | **Machine Learning** | `POST /api/ml/chat`, `POST /api/ml/recommend-services`, `POST /api/ml/predict-sentiment`, `GET /api/ml/status`, `POST /api/ml/retrain` | Công khai (`chat`, `recommend`, `sentiment`) / `Admin,Staff` (`status`, `retrain`) |
 
@@ -138,13 +139,23 @@ Xem đặc tả đầy đủ tại [`docs/API_SPEC.md`](docs/API_SPEC.md).
 - **Theo dõi Lịch hẹn (`/Bookings`)**: Lọc theo trạng thái (`Chờ xác nhận`, `Đã xác nhận`, `Đang thực hiện`, `Hoàn thành`, `Đã hủy`), đổi lịch hẹn, hủy lịch, và gửi đánh giá sao cho lịch hẹn đã hoàn thành.
 - **Hồ sơ Thú cưng (`/Pets`, `/Pets/Details/{id}`)**: Quản lý danh sách thú cưng (Thêm/Sửa/Xóa), xem gợi ý chăm sóc AI (ML.NET) riêng cho từng bé, sổ sức khỏe timeline và lịch hẹn gần đây.
 - **Khách sạn Thú cưng (`/Hotel`, `/Hotel/MyStays`)**: Tìm phòng trống theo khoảng ngày và thú cưng (lọc theo loài/cân nặng), đặt phòng tính tiền theo đêm, theo dõi và hủy lượt lưu trú.
+- **Hóa đơn (`/Invoices`, `/Invoices/Details/{id}`)**: Khách xem hóa đơn của mình theo trạng thái (`Chờ thanh toán`, `Đã thanh toán`, `Đã hủy`) và mở bản chi tiết dạng in được (nút **In hóa đơn**, ẩn menu/footer khi in).
 - **ChatBox Trợ lý AI nổi (Mọi trang)**: Widget góc phải dưới màn hình tư vấn giá, dịch vụ, triệu chứng, bác sĩ và khung giờ trống theo thời gian thực qua `POST /api/ml/chat`.
 - **Quản trị (`/Admin/*`)**:
-  - `/Admin/Dashboard`: 6 KPI tổng quan, biểu đồ SVG doanh thu 7 ngày, phân bổ trạng thái lịch hẹn, top dịch vụ, nhắc lịch tiêm phòng.
+  - `/Admin/Dashboard`: 8 KPI tổng quan (gồm **Doanh thu đã thu** từ hóa đơn `Paid` và **Phòng đang có khách**), biểu đồ SVG doanh thu 7 ngày, phân bổ trạng thái lịch hẹn, top dịch vụ, nhắc lịch tiêm phòng.
   - `/Admin/Appointments`: Lọc, tìm kiếm, chuyển trạng thái quy trình (`Xác nhận` → `Bắt đầu` → `Hoàn thành` / `Hủy`), phân công chuyên viên, thêm nhanh hồ sơ y tế.
   - `/Admin/Services`: CRUD đầy đủ cho Danh mục & Dịch vụ (dành cho `Admin`).
   - `/Admin/HealthRecords`: Tra cứu & CRUD hồ sơ sức khỏe, lọc lịch nhắc sắp tới.
   - `/Admin/Boardings`, `/Admin/Rooms`: Xác nhận, check-in, check-out lượt lưu trú; CRUD phòng lưu trú (thêm/sửa/xóa chỉ `Admin`).
+  - `/Admin/Invoices`: Lọc theo trạng thái, tìm kiếm, **Thu tiền** (chọn Tiền mặt / Chuyển khoản, ghi chú), **Hủy hóa đơn** chưa thu kèm lý do (chỉ `Admin`), xem/in hóa đơn.
+
+### Kịch bản demo Thanh toán / Hóa đơn
+1. Đăng nhập Staff (`bs.minh@petcarehub.vn`) → `/Admin/Appointments` → chuyển một lịch hẹn `Đang thực hiện` sang **Hoàn thành**.
+2. Vào `/Admin/Invoices` → thấy hóa đơn mới `HD-YYYYMMDD-XXX` ở trạng thái **Chờ thanh toán** với đúng tổng tiền lịch hẹn.
+3. Chọn **Tiền mặt** hoặc **Chuyển khoản** → bấm **Thu tiền** → hóa đơn chuyển **Đã thanh toán**, ghi người thu và giờ thu.
+4. Mở `/Admin/Dashboard` → KPI **Doanh thu đã thu** tăng đúng số tiền vừa thu.
+5. `/Admin/Boardings` → **Trả bé (Check-out)** lượt đang lưu trú → có hóa đơn lưu trú mới (tính theo đêm), KPI **Phòng đang có khách** giảm.
+6. Đăng nhập Customer (`khachhang@petcarehub.vn`) → menu **Hóa đơn** → chỉ thấy hóa đơn của mình → **Xem & in hóa đơn**.
   - `/Admin/AiInsights`: Giám sát 3 mô hình ML.NET, phân tích cảm xúc đánh giá, Retrain và thử nghiệm trực tiếp.
   - `/Admin/Users`: Quản lý người dùng, thay đổi vai trò và trạng thái hoạt động (chỉ `Admin`).
 

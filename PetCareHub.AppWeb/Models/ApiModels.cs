@@ -383,6 +383,8 @@ public class DashboardSummaryDto
     public int TotalPets { get; set; }
     public int TotalCustomers { get; set; }
     public double AverageRating { get; set; }
+    public decimal CollectedRevenue { get; set; }
+    public int OccupiedRooms { get; set; }
     public List<StatusCountDto> StatusBreakdown { get; set; } = new();
     public List<TopServiceDto> TopServices { get; set; } = new();
     public List<DailyRevenueDto> RevenueByDay { get; set; } = new();

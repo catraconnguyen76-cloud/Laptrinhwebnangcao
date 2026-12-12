@@ -19,6 +19,7 @@ public class PetCareDbContext : DbContext
     public DbSet<Review> Reviews => Set<Review>();
     public DbSet<PetRoom> PetRooms => Set<PetRoom>();
     public DbSet<Boarding> Boardings => Set<Boarding>();
+    public DbSet<Invoice> Invoices => Set<Invoice>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -186,6 +187,48 @@ public class PetCareDbContext : DbContext
             entity.HasOne(b => b.Room)
                 .WithMany(r => r.Boardings)
                 .HasForeignKey(b => b.RoomId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<Invoice>(entity =>
+        {
+            entity.ToTable(t =>
+            {
+                t.HasCheckConstraint("CK_Invoices_Source",
+                    "(AppointmentId IS NOT NULL AND BoardingId IS NULL) OR (AppointmentId IS NULL AND BoardingId IS NOT NULL)");
+                t.HasCheckConstraint("CK_Invoices_Status", "Status IN (N'Unpaid', N'Paid', N'Cancelled')");
+                t.HasCheckConstraint("CK_Invoices_PaymentMethod", "PaymentMethod IS NULL OR PaymentMethod IN (N'Cash', N'Transfer')");
+            });
+
+            entity.HasIndex(i => i.InvoiceCode).IsUnique();
+            entity.HasIndex(i => i.AppointmentId).IsUnique().HasFilter("[AppointmentId] IS NOT NULL");
+            entity.HasIndex(i => i.BoardingId).IsUnique().HasFilter("[BoardingId] IS NOT NULL");
+            entity.Property(i => i.InvoiceCode).HasMaxLength(20);
+            entity.Property(i => i.TotalAmount).HasColumnType("decimal(18,0)");
+            entity.Property(i => i.Status).HasMaxLength(20).HasDefaultValue("Unpaid");
+            entity.Property(i => i.PaymentMethod).HasMaxLength(20);
+            entity.Property(i => i.Notes).HasMaxLength(500);
+            entity.Property(i => i.CreatedAt).HasDefaultValueSql("GETUTCDATE()");
+            entity.Property(i => i.UpdatedAt).HasDefaultValueSql("GETUTCDATE()");
+
+            entity.HasOne(i => i.Customer)
+                .WithMany()
+                .HasForeignKey(i => i.CustomerId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasOne(i => i.Appointment)
+                .WithOne()
+                .HasForeignKey<Invoice>(i => i.AppointmentId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasOne(i => i.Boarding)
+                .WithOne()
+                .HasForeignKey<Invoice>(i => i.BoardingId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasOne(i => i.CollectedByStaff)
+                .WithMany()
+                .HasForeignKey(i => i.CollectedByStaffId)
                 .OnDelete(DeleteBehavior.Restrict);
         });
     }

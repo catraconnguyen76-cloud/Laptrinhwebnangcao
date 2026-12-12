@@ -19,11 +19,15 @@
         </div>
 
         <!-- KPI Cards -->
-        <div class="pch-grid-3" style="gap: 16px; margin-bottom: 24px;">
+        <div class="pch-grid-4" style="gap: 16px; margin-bottom: 24px;">
             <div class="pch-card pch-kpi-card">
                 <div class="pch-stat-label">Tổng doanh thu (Hoàn thành)</div>
                 <div class="pch-stat-value" style="color: var(--pch-primary); font-size: 1.6rem;">@UiHelpers.FormatVnd(s.TotalRevenue)</div>
             </div>
+            <a href="/Admin/Invoices?status=Paid" class="pch-card pch-kpi-card" style="color: inherit; text-decoration: none;">
+                <div class="pch-stat-label">Doanh thu đã thu (Hóa đơn)</div>
+                <div class="pch-stat-value" style="color: var(--pch-secondary); font-size: 1.6rem;">@UiHelpers.FormatVnd(s.CollectedRevenue)</div>
+            </a>
             <div class="pch-card pch-kpi-card">
                 <div class="pch-stat-label">Lịch hẹn hôm nay</div>
                 <div class="pch-stat-value">@s.TodayAppointments</div>
@@ -32,6 +36,10 @@
                 <div class="pch-stat-label">Đang chờ xác nhận</div>
                 <div class="pch-stat-value" style="color: var(--pch-warning);">@s.PendingAppointments</div>
             </div>
+            <a href="/Admin/Boardings?status=CheckedIn" class="pch-card pch-kpi-card" style="color: inherit; text-decoration: none;">
+                <div class="pch-stat-label">Phòng đang có khách</div>
+                <div class="pch-stat-value" style="color: var(--pch-info);">@s.OccupiedRooms</div>
+            </a>
             <div class="pch-card pch-kpi-card">
                 <div class="pch-stat-label">Tổng thú cưng</div>
                 <div class="pch-stat-value">@s.TotalPets</div>

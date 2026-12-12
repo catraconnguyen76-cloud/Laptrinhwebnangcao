@@ -49,6 +49,17 @@ public class DashboardController : ApiControllerBase
             ? Math.Round(averageRatingNullable.Value, 1)
             : 0.0;
 
+        // Module Hóa đơn & Khách sạn: tiền đã thu thực tế và số phòng đang có khách
+        var collectedRevenue = await _db.Invoices
+            .Where(i => i.Status == "Paid")
+            .SumAsync(i => (decimal?)i.TotalAmount, cancellationToken) ?? 0m;
+
+        var occupiedRooms = await _db.Boardings
+            .Where(b => b.Status == "CheckedIn")
+            .Select(b => b.RoomId)
+            .Distinct()
+            .CountAsync(cancellationToken);
+
         var statusCountsRaw = await _db.Appointments
             .GroupBy(a => a.Status)
             .Select(g => new { Status = g.Key, Count = g.Count() })
@@ -130,6 +141,8 @@ public class DashboardController : ApiControllerBase
             TotalPets = totalPets,
             TotalCustomers = totalCustomers,
             AverageRating = averageRating,
+            CollectedRevenue = collectedRevenue,
+            OccupiedRooms = occupiedRooms,
             StatusBreakdown = statusBreakdown,
             TopServices = topServices,
             RevenueByDay = revenueByDay,

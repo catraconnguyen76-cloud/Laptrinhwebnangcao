@@ -16,11 +16,13 @@ public class BoardingService : IBoardingService
 
     private readonly IPetRoomRepository _rooms;
     private readonly IBoardingRepository _boardings;
+    private readonly IInvoiceService _invoices;
 
-    public BoardingService(IPetRoomRepository rooms, IBoardingRepository boardings)
+    public BoardingService(IPetRoomRepository rooms, IBoardingRepository boardings, IInvoiceService invoices)
     {
         _rooms = rooms;
         _boardings = boardings;
+        _invoices = invoices;
     }
 
     private static DateOnly Today => DateOnly.FromDateTime(DateTime.Today);
@@ -320,6 +322,12 @@ public class BoardingService : IBoardingService
         boarding.UpdatedAt = DateTime.UtcNow;
 
         await _boardings.SaveChangesAsync(cancellationToken);
+
+        // Trả phòng xong thì tự sinh hóa đơn chờ thanh toán (gọi lại không tạo trùng)
+        if (boarding.Status == "CheckedOut")
+        {
+            await _invoices.CreateForBoardingAsync(boarding.Id, cancellationToken);
+        }
 
         var updated = await _boardings.GetDetailAsync(id, cancellationToken);
         return ServiceResult<BoardingDto>.Ok(ToBoardingDto(updated!));

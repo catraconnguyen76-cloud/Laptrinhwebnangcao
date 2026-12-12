@@ -28,6 +28,10 @@ builder.Services.AddScoped<IPetRoomRepository, PetRoomRepository>();
 builder.Services.AddScoped<IBoardingRepository, BoardingRepository>();
 builder.Services.AddScoped<IBoardingService, BoardingService>();
 
+// Module Thanh toán / Hóa đơn: Controller -> Service -> Repository
+builder.Services.AddScoped<IInvoiceRepository, InvoiceRepository>();
+builder.Services.AddScoped<IInvoiceService, InvoiceService>();
+
 builder.Services.AddAuthentication(JwtAuthenticationHandler.SchemeName)
     .AddScheme<AuthenticationSchemeOptions, JwtAuthenticationHandler>(
         JwtAuthenticationHandler.SchemeName, _ => { });
@@ -77,6 +81,7 @@ using (var scope = app.Services.CreateScope())
     var db = scope.ServiceProvider.GetRequiredService<PetCareDbContext>();
     await DbInitializer.InitializeAsync(db);
     await HotelSchemaInitializer.InitializeAsync(db);
+    await InvoiceSchemaInitializer.InitializeAsync(db);
 }
 
 app.Services.GetRequiredService<PetCareMlService>().EnsureInitialized();

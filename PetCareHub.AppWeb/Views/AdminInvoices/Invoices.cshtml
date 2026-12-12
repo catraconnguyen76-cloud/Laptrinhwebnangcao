@@ -1,0 +1,142 @@
+@model AdminInvoicesViewModel
+@{
+    ViewData["Title"] = "Quản lý Hóa đơn";
+    var statuses = new[]
+    {
+        ("", "Tất cả"),
+        ("Unpaid", "Chờ thanh toán"),
+        ("Paid", "Đã thanh toán"),
+        ("Cancelled", "Đã hủy")
+    };
+    var currentUrl = $"/Admin/Invoices?status={Uri.EscapeDataString(Model.StatusFilter ?? "")}&search={Uri.EscapeDataString(Model.Search ?? "")}&page={Model.Page}";
+}
+
+<div class="pch-container pch-admin-shell">
+    <partial name="_AdminNav" />
+
+    <div>
+        <div class="pch-section-header" style="margin-bottom: 18px;">
+            <div>
+                <h1 class="pch-section-title" style="font-size: 1.65rem;">Hóa Đơn &amp; Thanh Toán</h1>
+                <p class="pch-section-sub">Hóa đơn tự sinh khi lịch hẹn hoàn thành hoặc trả bé; xác nhận thu tiền mặt / chuyển khoản</p>
+            </div>
+        </div>
+
+        <div class="pch-card" style="margin-bottom: 20px;">
+            <div class="pch-pills" style="margin-bottom: 14px;">
+                @foreach (var (code, label) in statuses)
+                {
+                    <a href="/Admin/Invoices?status=@code&search=@Model.Search"
+                       class="pch-pill @((Model.StatusFilter ?? "") == code ? "active" : "")">@label</a>
+                }
+            </div>
+            <form method="get" action="/Admin/Invoices" style="display:flex; flex-wrap:wrap; gap:10px; align-items:end;">
+                <input type="hidden" name="status" value="@Model.StatusFilter" />
+                <div>
+                    <label class="pch-label">Tìm kiếm</label>
+                    <input type="text" name="search" value="@Model.Search" class="pch-input" placeholder="Mã hóa đơn, mã lịch/lưu trú, khách, SĐT, tên bé..." style="min-width:300px;" />
+                </div>
+                <button type="submit" class="pch-btn pch-btn-secondary pch-btn-sm">Lọc dữ liệu</button>
+                <a href="/Admin/Invoices" class="pch-btn pch-btn-outline pch-btn-sm">Đặt lại</a>
+            </form>
+        </div>
+
+        @if (!Model.Invoices.Items.Any())
+        {
+            <div class="pch-card" style="text-align:center; padding:36px;">
+                <h3 style="margin-top:0;">Không có hóa đơn phù hợp</h3>
+            </div>
+        }
+        else
+        {
+            <div class="pch-table-wrap">
+                <table class="pch-table">
+                    <thead>
+                        <tr>
+                            <th>Mã hóa đơn</th>
+                            <th>Khách hàng</th>
+                            <th>Nguồn</th>
+                            <th>Tổng tiền</th>
+                            <th>Trạng thái</th>
+                            <th>Thao tác</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var inv in Model.Invoices.Items)
+                        {
+                            <tr>
+                                <td>
+                                    <strong style="white-space:nowrap;">@inv.InvoiceCode</strong>
+                                    <div style="font-size:0.8rem; color:var(--pch-text-muted);">@InvoiceUi.FormatDateTime(inv.CreatedAt)</div>
+                                </td>
+                                <td>
+                                    <div style="font-weight:700;">@inv.CustomerName</div>
+                                    <div style="font-size:0.82rem; color:var(--pch-text-muted);">@(inv.CustomerPhone ?? "--")</div>
+                                </td>
+                                <td style="font-size:0.86rem;">
+                                    <div>@InvoiceUi.SourceLabel(inv.SourceType)</div>
+                                    <strong style="white-space:nowrap;">@inv.SourceCode</strong>
+                                    <div style="color:var(--pch-text-muted);">Bé: @inv.PetName</div>
+                                </td>
+                                <td><strong style="color:var(--pch-primary);">@UiHelpers.FormatVnd(inv.TotalAmount)</strong></td>
+                                <td>
+                                    <span class="pch-badge @InvoiceUi.StatusBadge(inv.Status)">@InvoiceUi.StatusLabel(inv.Status)</span>
+                                    @if (inv.Status == "Paid")
+                                    {
+                                        <div style="font-size:0.8rem; color:var(--pch-text-muted); margin-top:4px;">
+                                            @InvoiceUi.PaymentMethodLabel(inv.PaymentMethod) • @InvoiceUi.FormatDateTime(inv.PaidAt)
+                                            <div>Thu bởi: @(inv.CollectedByStaffName ?? "--")</div>
+                                        </div>
+                                    }
+                                    @if (!string.IsNullOrWhiteSpace(inv.Notes))
+                                    {
+                                        <div style="font-size:0.78rem; color:var(--pch-text-muted); margin-top:3px; max-width:220px;">
+                                            @(inv.Status == "Cancelled" ? "Lý do hủy" : "Ghi chú"): @inv.Notes
+                                        </div>
+                                    }
+                                </td>
+                                <td>
+                                    <div style="display:flex; flex-direction:column; gap:6px; min-width:170px;">
+                                        @if (inv.Status == "Unpaid")
+                                        {
+                                            <form method="post" action="/Admin/PayInvoice" onsubmit="return confirm('Xác nhận đã thu @UiHelpers.FormatVnd(inv.TotalAmount) cho hóa đơn @inv.InvoiceCode?');">
+                                                <input type="hidden" name="id" value="@inv.Id" />
+                                                <input type="hidden" name="returnUrl" value="@currentUrl" />
+                                                <select name="paymentMethod" class="pch-select" style="margin-bottom:6px;" aria-label="Phương thức thanh toán">
+                                                    <option value="Cash">Tiền mặt</option>
+                                                    <option value="Transfer">Chuyển khoản</option>
+                                                </select>
+                                                <input type="text" name="notes" class="pch-input" maxlength="500" placeholder="Ghi chú (mã giao dịch...)" style="margin-bottom:6px;" />
+                                                <button type="submit" class="pch-btn pch-btn-secondary pch-btn-sm" style="width:100%;">Thu tiền</button>
+                                            </form>
+                                            @if (Model.IsAdmin)
+                                            {
+                                                <form method="post" action="/Admin/CancelInvoice" onsubmit="return confirm('Hủy hóa đơn @inv.InvoiceCode? Thao tác này không hoàn tác được.');">
+                                                    <input type="hidden" name="id" value="@inv.Id" />
+                                                    <input type="hidden" name="returnUrl" value="@currentUrl" />
+                                                    <input type="text" name="reason" class="pch-input" required maxlength="500" placeholder="Lý do hủy (bắt buộc)" style="margin-bottom:6px;" />
+                                                    <button type="submit" class="pch-btn pch-btn-danger pch-btn-sm" style="width:100%;">Hủy hóa đơn</button>
+                                                </form>
+                                            }
+                                        }
+                                        <a href="/Invoices/Details/@inv.Id" class="pch-btn pch-btn-outline pch-btn-sm" style="width:100%;">Xem / In</a>
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+
+            @if (Model.Invoices.TotalPages > 1)
+            {
+                <div style="display:flex; justify-content:center; gap:8px; margin-top:20px; flex-wrap:wrap;">
+                    @for (int p = 1; p <= Model.Invoices.TotalPages; p++)
+                    {
+                        <a href="/Admin/Invoices?status=@Model.StatusFilter&search=@Model.Search&page=@p" class="pch-pill @(p == Model.Page ? "active" : "")">Trang @p</a>
+                    }
+                </div>
+            }
+        }
+    </div>
+</div>

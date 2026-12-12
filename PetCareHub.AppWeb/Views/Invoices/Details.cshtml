@@ -1,0 +1,182 @@
+@model InvoiceDetailsViewModel
+@{
+    var inv = Model.Invoice;
+    ViewData["Title"] = $"Hóa đơn {inv.InvoiceCode}";
+    var backUrl = Model.IsStaffView ? "/Admin/Invoices" : "/Invoices";
+    var stampClass = inv.Status switch
+    {
+        "Paid" => "paid",
+        "Cancelled" => "cancelled",
+        _ => "unpaid"
+    };
+    var lineNo = 0;
+}
+
+<style>
+    .pch-invoice-toolbar { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:18px; }
+    .pch-invoice-paper { max-width:840px; margin:0 auto; background:var(--pch-surface); border:1px solid var(--pch-border); border-radius:var(--pch-radius-md); box-shadow:var(--pch-shadow-sm); padding:36px 40px; }
+    .pch-invoice-head { display:flex; justify-content:space-between; align-items:flex-start; gap:20px; padding-bottom:18px; border-bottom:2px solid var(--pch-text); flex-wrap:wrap; }
+    .pch-invoice-head img { width:44px; height:44px; }
+    .pch-invoice-muted { color:var(--pch-text-muted); font-size:0.86rem; }
+    .pch-invoice-title { font-size:1.45rem; font-weight:800; letter-spacing:0.04em; margin:0 0 4px; }
+    .pch-invoice-info { display:grid; grid-template-columns:1fr 1fr; gap:18px; margin:22px 0; }
+    .pch-invoice-info h3 { margin:0 0 8px; font-size:0.8rem; text-transform:uppercase; letter-spacing:0.05em; color:var(--pch-text-muted); }
+    .pch-invoice-info div.row { font-size:0.92rem; margin-bottom:3px; }
+    .pch-invoice-lines { width:100%; border-collapse:collapse; font-size:0.92rem; }
+    .pch-invoice-lines th { text-align:left; background:var(--pch-surface-muted); padding:10px 8px; font-size:0.82rem; text-transform:uppercase; letter-spacing:0.03em; }
+    .pch-invoice-lines td { padding:10px 8px; border-bottom:1px solid var(--pch-border); vertical-align:top; }
+    .pch-invoice-lines .num { text-align:right; white-space:nowrap; }
+    .pch-invoice-lines tfoot td { border-bottom:none; font-weight:800; font-size:1.05rem; padding-top:14px; }
+    .pch-invoice-stamp { display:inline-block; margin-top:8px; padding:5px 14px; border:2px solid; border-radius:8px; font-weight:800; text-transform:uppercase; letter-spacing:0.05em; font-size:0.85rem; transform:rotate(-3deg); }
+    .pch-invoice-stamp.paid { color:var(--pch-secondary); border-color:var(--pch-secondary); }
+    .pch-invoice-stamp.unpaid { color:var(--pch-warning); border-color:var(--pch-warning); }
+    .pch-invoice-stamp.cancelled { color:var(--pch-danger); border-color:var(--pch-danger); }
+    .pch-invoice-payment { margin-top:20px; padding:14px 16px; border-radius:10px; background:var(--pch-surface-muted); font-size:0.92rem; }
+    .pch-invoice-sign { display:grid; grid-template-columns:1fr 1fr; gap:20px; margin-top:34px; text-align:center; font-size:0.92rem; }
+    .pch-invoice-sign .space { height:64px; }
+
+    @@media (max-width: 720px) {
+        .pch-invoice-paper { padding:22px 18px; }
+        .pch-invoice-info { grid-template-columns:1fr; }
+    }
+
+    @@media print {
+        .pch-navbar, .pch-footer, .pch-chat-widget, .pch-alert, .pch-no-print { display:none !important; }
+        body, main { background:#fff !important; }
+        .pch-section { padding:0 !important; }
+        .pch-invoice-paper { border:none; box-shadow:none; padding:0; max-width:none; }
+        .pch-invoice-info { grid-template-columns:1fr 1fr; }
+        .pch-invoice-lines th, .pch-invoice-payment { -webkit-print-color-adjust:exact; print-color-adjust:exact; }
+    }
+</style>
+
+<div class="pch-container pch-section">
+    <div class="pch-invoice-toolbar pch-no-print">
+        <a href="@backUrl" class="pch-btn pch-btn-outline pch-btn-sm">← Danh sách hóa đơn</a>
+        <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
+            @if (Model.IsStaffView && inv.Status == "Unpaid")
+            {
+                <form method="post" action="/Admin/PayInvoice" style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;"
+                      onsubmit="return confirm('Xác nhận đã thu @UiHelpers.FormatVnd(inv.TotalAmount) cho hóa đơn @inv.InvoiceCode?');">
+                    <input type="hidden" name="id" value="@inv.Id" />
+                    <input type="hidden" name="returnUrl" value="/Invoices/Details/@inv.Id" />
+                    <select name="paymentMethod" class="pch-select" style="width:auto;" aria-label="Phương thức thanh toán">
+                        <option value="Cash">Tiền mặt</option>
+                        <option value="Transfer">Chuyển khoản</option>
+                    </select>
+                    <button type="submit" class="pch-btn pch-btn-secondary pch-btn-sm">Thu tiền</button>
+                </form>
+            }
+            <button type="button" class="pch-btn pch-btn-primary pch-btn-sm" onclick="window.print()">In hóa đơn</button>
+        </div>
+    </div>
+
+    <article class="pch-invoice-paper">
+        <header class="pch-invoice-head">
+            <div style="display:flex; gap:12px; align-items:flex-start;">
+                <img src="~/images/logo.svg" alt="PetCare Hub" />
+                <div>
+                    <div style="font-weight:800; font-size:1.2rem;">PetCare Hub</div>
+                    <div class="pch-invoice-muted">128 Nguyễn Thị Minh Khai, Q.3, TP.HCM</div>
+                    <div class="pch-invoice-muted">Hotline: 1900 6868 • cskh@petcarehub.vn</div>
+                </div>
+            </div>
+            <div style="text-align:right;">
+                <h1 class="pch-invoice-title">HÓA ĐƠN DỊCH VỤ</h1>
+                <div style="font-weight:700;">Số: @inv.InvoiceCode</div>
+                <div class="pch-invoice-muted">Ngày lập: @InvoiceUi.FormatDateTime(inv.CreatedAt)</div>
+                <span class="pch-invoice-stamp @stampClass">@InvoiceUi.StatusLabel(inv.Status)</span>
+            </div>
+        </header>
+
+        <section class="pch-invoice-info">
+            <div>
+                <h3>Khách hàng</h3>
+                <div class="row"><strong>@inv.CustomerName</strong></div>
+                <div class="row">Điện thoại: @(inv.CustomerPhone ?? "--")</div>
+                <div class="row">Email: @inv.CustomerEmail</div>
+            </div>
+            <div>
+                <h3>Thông tin dịch vụ</h3>
+                <div class="row">@InvoiceUi.SourceLabel(inv.SourceType): <strong>@inv.SourceCode</strong></div>
+                <div class="row">Thú cưng: <strong>@inv.PetName</strong>@(string.IsNullOrWhiteSpace(inv.PetSpecies) ? "" : $" ({inv.PetSpecies})")</div>
+                <div class="row">@(inv.SourceType == "Boarding" ? "Ngày trả phòng" : "Ngày hẹn"): @inv.ServiceDate.ToString("dd/MM/yyyy")</div>
+                @if (!string.IsNullOrWhiteSpace(inv.StaffName))
+                {
+                    <div class="row">Nhân viên phụ trách: @inv.StaffName</div>
+                }
+            </div>
+        </section>
+
+        <table class="pch-invoice-lines">
+            <thead>
+                <tr>
+                    <th style="width:44px;">STT</th>
+                    <th>Nội dung</th>
+                    <th>ĐVT</th>
+                    <th class="num">SL</th>
+                    <th class="num">Đơn giá</th>
+                    <th class="num">Thành tiền</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var line in inv.Lines)
+                {
+                    lineNo++;
+                    <tr>
+                        <td>@lineNo</td>
+                        <td>@line.Description</td>
+                        <td>@line.Unit</td>
+                        <td class="num">@line.Quantity</td>
+                        <td class="num">@UiHelpers.FormatVnd(line.UnitPrice)</td>
+                        <td class="num">@UiHelpers.FormatVnd(line.Amount)</td>
+                    </tr>
+                }
+            </tbody>
+            <tfoot>
+                <tr>
+                    <td colspan="5" class="num">Tổng cộng</td>
+                    <td class="num" style="color:var(--pch-primary);">@UiHelpers.FormatVnd(inv.TotalAmount)</td>
+                </tr>
+            </tfoot>
+        </table>
+
+        <section class="pch-invoice-payment">
+            @if (inv.Status == "Paid")
+            {
+                <div><strong>Đã thanh toán</strong> bằng @InvoiceUi.PaymentMethodLabel(inv.PaymentMethod).ToLower() lúc @InvoiceUi.FormatDateTime(inv.PaidAt).</div>
+                <div>Nhân viên thu: @(inv.CollectedByStaffName ?? "--")</div>
+                @if (!string.IsNullOrWhiteSpace(inv.Notes))
+                {
+                    <div>Ghi chú: @inv.Notes</div>
+                }
+            }
+            else if (inv.Status == "Cancelled")
+            {
+                <div style="color:var(--pch-danger);"><strong>Hóa đơn đã bị hủy.</strong></div>
+                <div>Lý do: @(inv.Notes ?? "--")</div>
+            }
+            else
+            {
+                <div><strong>Chưa thanh toán.</strong> Quý khách vui lòng thanh toán tại quầy bằng tiền mặt hoặc chuyển khoản.</div>
+            }
+        </section>
+
+        <section class="pch-invoice-sign">
+            <div>
+                <strong>Khách hàng</strong>
+                <div class="pch-invoice-muted">(Ký, ghi rõ họ tên)</div>
+                <div class="space"></div>
+                <div>@inv.CustomerName</div>
+            </div>
+            <div>
+                <strong>Nhân viên thu ngân</strong>
+                <div class="pch-invoice-muted">(Ký, ghi rõ họ tên)</div>
+                <div class="space"></div>
+                <div>@(inv.Status == "Paid" ? inv.CollectedByStaffName : "")</div>
+            </div>
+        </section>
+
+        <p class="pch-invoice-muted" style="text-align:center; margin:28px 0 0;">Cảm ơn quý khách đã tin tưởng PetCare Hub chăm sóc các bé!</p>
+    </article>
+</div>

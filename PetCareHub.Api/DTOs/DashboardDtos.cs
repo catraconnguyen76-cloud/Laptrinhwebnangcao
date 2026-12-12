@@ -8,6 +8,8 @@ public class DashboardSummaryDto
     public int TotalPets { get; set; }
     public int TotalCustomers { get; set; }
     public double AverageRating { get; set; }
+    public decimal CollectedRevenue { get; set; } // Tổng tiền các hóa đơn đã thu (Paid)
+    public int OccupiedRooms { get; set; } // Số phòng đang có khách (lượt lưu trú CheckedIn)
     public IReadOnlyList<StatusCountDto> StatusBreakdown { get; set; } = Array.Empty<StatusCountDto>();
     public IReadOnlyList<TopServiceDto> TopServices { get; set; } = Array.Empty<TopServiceDto>();
     public IReadOnlyList<DailyRevenueDto> RevenueByDay { get; set; } = Array.Empty<DailyRevenueDto>();

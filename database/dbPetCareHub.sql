@@ -296,6 +296,43 @@ BEGIN
 END
 GO
 
+-- ---------------------------------------------------------------------------
+-- Module Thanh toán / Hóa đơn: Invoices
+-- Mỗi hóa đơn gắn đúng 1 nguồn: lịch hẹn (AppointmentId) hoặc lượt lưu trú (BoardingId)
+-- ---------------------------------------------------------------------------
+IF OBJECT_ID(N'dbo.Invoices', N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.Invoices (
+        Id                  INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_Invoices PRIMARY KEY,
+        InvoiceCode         NVARCHAR(20)      NOT NULL,   -- HD-YYYYMMDD-XXX theo ngày tạo
+        CustomerId          INT               NOT NULL CONSTRAINT FK_Invoices_Users_CustomerId REFERENCES dbo.Users(Id),
+        AppointmentId       INT               NULL     CONSTRAINT FK_Invoices_Appointments_AppointmentId REFERENCES dbo.Appointments(Id),
+        BoardingId          INT               NULL     CONSTRAINT FK_Invoices_Boardings_BoardingId REFERENCES dbo.Boardings(Id),
+        TotalAmount         DECIMAL(18,0)     NOT NULL,
+        Status              NVARCHAR(20)      NOT NULL CONSTRAINT DF_Invoices_Status DEFAULT (N'Unpaid'), -- Unpaid | Paid | Cancelled
+        PaymentMethod       NVARCHAR(20)      NULL,       -- Cash | Transfer
+        PaidAt              DATETIME2         NULL,
+        CollectedByStaffId  INT               NULL     CONSTRAINT FK_Invoices_Users_CollectedByStaffId REFERENCES dbo.Users(Id),
+        Notes               NVARCHAR(500)     NULL,
+        CreatedAt           DATETIME2         NOT NULL CONSTRAINT DF_Invoices_CreatedAt DEFAULT (GETUTCDATE()),
+        UpdatedAt           DATETIME2         NOT NULL CONSTRAINT DF_Invoices_UpdatedAt DEFAULT (GETUTCDATE()),
+        CONSTRAINT CK_Invoices_Source CHECK ((AppointmentId IS NOT NULL AND BoardingId IS NULL) OR (AppointmentId IS NULL AND BoardingId IS NOT NULL)),
+        CONSTRAINT CK_Invoices_Status CHECK (Status IN (N'Unpaid', N'Paid', N'Cancelled')),
+        CONSTRAINT CK_Invoices_PaymentMethod CHECK (PaymentMethod IS NULL OR PaymentMethod IN (N'Cash', N'Transfer'))
+    );
+END
+GO
+
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_Invoices_InvoiceCode' AND object_id = OBJECT_ID(N'dbo.Invoices'))
+BEGIN
+    CREATE UNIQUE INDEX IX_Invoices_InvoiceCode ON dbo.Invoices(InvoiceCode);
+    CREATE UNIQUE INDEX IX_Invoices_AppointmentId ON dbo.Invoices(AppointmentId) WHERE AppointmentId IS NOT NULL;
+    CREATE UNIQUE INDEX IX_Invoices_BoardingId ON dbo.Invoices(BoardingId) WHERE BoardingId IS NOT NULL;
+    CREATE INDEX IX_Invoices_CustomerId ON dbo.Invoices(CustomerId);
+    CREATE INDEX IX_Invoices_CollectedByStaffId ON dbo.Invoices(CollectedByStaffId);
+END
+GO
+
 -- ============================================================================
 -- 2. SEED DATA (Idempotent)
 -- ============================================================================
@@ -465,6 +502,52 @@ BEGIN
     (N'BD-' + CONVERT(NVARCHAR(8), DATEADD(DAY, -6, @TodayBd), 112) + N'-001', 5, 1, @L01, DATEADD(DAY, -6, @TodayBd), DATEADD(DAY, -3, @TodayBd), 3, 250000, 750000, N'CheckedOut', DATEADD(DAY, -6, @NowBd), DATEADD(DAY, -3, @NowBd), DATEADD(DAY, -10, @NowBd), @NowBd),
     (N'BD-' + CONVERT(NVARCHAR(8), DATEADD(DAY, -1, @TodayBd), 112) + N'-001', 5, 2, @C01, DATEADD(DAY, -1, @TodayBd), DATEADD(DAY,  2, @TodayBd), 3, 120000, 360000, N'CheckedIn',  DATEADD(DAY, -1, @NowBd), NULL,                     DATEADD(DAY, -5, @NowBd),  @NowBd),
     (N'BD-' + CONVERT(NVARCHAR(8), DATEADD(DAY,  5, @TodayBd), 112) + N'-001', 5, 1, @L02, DATEADD(DAY,  5, @TodayBd), DATEADD(DAY,  7, @TodayBd), 2, 350000, 700000, N'Pending',    NULL,                     NULL,                     DATEADD(DAY, -1, @NowBd),  @NowBd);
+END
+GO
+
+-- Hóa đơn cho các lịch hẹn Completed và lượt lưu trú CheckedOut đang có, xếp theo thời điểm hoàn thành.
+-- Khoảng 1/3 nguồn gần nhất (tối thiểu 1) để Unpaid cho phần demo thu tiền, còn lại Paid (xen kẽ Cash/Transfer).
+-- Mã HD-YYYYMMDD-XXX lấy theo ngày hoàn thành (giờ máy chủ), giống InvoiceSchemaInitializer của API.
+DECLARE @UtcOffsetInv INT = DATEDIFF(MINUTE, GETUTCDATE(), GETDATE());
+DECLARE @DefaultStaffInv INT = (SELECT TOP 1 Id FROM dbo.Users WHERE Role = N'Staff' AND IsActive = 1 ORDER BY Id);
+IF NOT EXISTS (SELECT 1 FROM dbo.Invoices)
+BEGIN
+    ;WITH Sources AS (
+        SELECT a.CustomerId, a.Id AS AppointmentId, CAST(NULL AS INT) AS BoardingId, a.TotalPrice, a.UpdatedAt AS DoneAt, a.StaffId
+        FROM dbo.Appointments a
+        WHERE a.Status = N'Completed'
+        UNION ALL
+        SELECT b.CustomerId, NULL, b.Id, b.TotalPrice, COALESCE(b.ActualCheckOutAt, b.UpdatedAt), NULL
+        FROM dbo.Boardings b
+        WHERE b.Status = N'CheckedOut'
+    ),
+    Ranked AS (
+        SELECT s.*,
+               CAST(DATEADD(MINUTE, @UtcOffsetInv, s.DoneAt) AS DATE) AS CodeDate,
+               ROW_NUMBER() OVER (ORDER BY s.DoneAt DESC, ISNULL(s.AppointmentId, 0) DESC, ISNULL(s.BoardingId, 0) DESC) AS RecentRank,
+               COUNT(*) OVER () AS TotalSources
+        FROM Sources s
+    ),
+    Numbered AS (
+        SELECT r.*,
+               ROW_NUMBER() OVER (PARTITION BY r.CodeDate ORDER BY r.DoneAt, ISNULL(r.AppointmentId, 0), ISNULL(r.BoardingId, 0)) AS DaySeq,
+               CASE WHEN r.RecentRank > CASE WHEN r.TotalSources / 3 < 1 THEN 1 ELSE r.TotalSources / 3 END THEN 1 ELSE 0 END AS IsPaid
+        FROM Ranked r
+    )
+    INSERT INTO dbo.Invoices (InvoiceCode, CustomerId, AppointmentId, BoardingId, TotalAmount, Status, PaymentMethod, PaidAt, CollectedByStaffId, Notes, CreatedAt, UpdatedAt)
+    SELECT N'HD-' + CONVERT(NVARCHAR(8), n.CodeDate, 112) + N'-' + RIGHT(N'00' + CAST(n.DaySeq AS NVARCHAR(3)), 3),
+           n.CustomerId,
+           n.AppointmentId,
+           n.BoardingId,
+           n.TotalPrice,
+           CASE WHEN n.IsPaid = 1 THEN N'Paid' ELSE N'Unpaid' END,
+           CASE WHEN n.IsPaid = 1 THEN CASE WHEN n.RecentRank % 2 = 0 THEN N'Cash' ELSE N'Transfer' END END,
+           CASE WHEN n.IsPaid = 1 THEN DATEADD(MINUTE, 15, n.DoneAt) END,
+           CASE WHEN n.IsPaid = 1 THEN COALESCE(n.StaffId, @DefaultStaffInv) END,
+           NULL,
+           n.DoneAt,
+           CASE WHEN n.IsPaid = 1 THEN DATEADD(MINUTE, 15, n.DoneAt) ELSE n.DoneAt END
+    FROM Numbered n;
 END
 GO
 

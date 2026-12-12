@@ -41,6 +41,7 @@
                 {
                     <a href="/Pets" class="pch-nav-link @(currentController == "Pets" ? "active" : "")">Thú cưng</a>
                     <a href="/Bookings" class="pch-nav-link @(currentController == "Bookings" && currentAction == "Index" ? "active" : "")">Lịch hẹn</a>
+                    <a href="/Invoices" class="pch-nav-link @(currentController == "Invoices" ? "active" : "")">Hóa đơn</a>
                     @if (isStaffOrAdmin)
                     {
                         <a href="/Admin/Dashboard" class="pch-nav-link @(currentController == "Admin" ? "active" : "")">Quản trị</a>

@@ -17,10 +17,12 @@ public class AppointmentsController : ApiControllerBase
     private static readonly string[] ActiveStatuses = ["Pending", "Confirmed", "InProgress"];
 
     private readonly PetCareDbContext _db;
+    private readonly IInvoiceService _invoiceService;
 
-    public AppointmentsController(PetCareDbContext db)
+    public AppointmentsController(PetCareDbContext db, IInvoiceService invoiceService)
     {
         _db = db;
+        _invoiceService = invoiceService;
     }
 
     [HttpGet("available-slots")]
@@ -433,6 +435,12 @@ public class AppointmentsController : ApiControllerBase
 
         await _db.SaveChangesAsync(cancellationToken);
 
+        // Module Hóa đơn: lịch hẹn hoàn thành thì tự sinh hóa đơn chờ thanh toán
+        if (appointment.Status == "Completed")
+        {
+            await _invoiceService.CreateForAppointmentAsync(appointment.Id, cancellationToken);
+        }
+
         var updated = await AppointmentWithIncludes()
             .FirstAsync(a => a.Id == id, cancellationToken);
 
@@ -465,11 +473,12 @@ public class AppointmentsController : ApiControllerBase
         }
 
         var isReferenced = await _db.HealthRecords.AnyAsync(h => h.AppointmentId == id, cancellationToken)
-            || await _db.Reviews.AnyAsync(r => r.AppointmentId == id, cancellationToken);
+            || await _db.Reviews.AnyAsync(r => r.AppointmentId == id, cancellationToken)
+            || await _db.Invoices.AnyAsync(i => i.AppointmentId == id, cancellationToken);
 
         if (isReferenced)
         {
-            return ErrorMessage(StatusCodes.Status409Conflict, "Không thể xóa lịch hẹn đã có hồ sơ sức khỏe hoặc đánh giá liên kết.");
+            return ErrorMessage(StatusCodes.Status409Conflict, "Không thể xóa lịch hẹn đã có hồ sơ sức khỏe, đánh giá hoặc hóa đơn liên kết.");
         }
 
         _db.Appointments.Remove(appointment);

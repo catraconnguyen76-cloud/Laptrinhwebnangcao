@@ -33,6 +33,9 @@
 **Valid User Roles:**  
 `Customer` | `Staff` | `Admin`
 
+**Valid Invoice Statuses / Payment Methods:**  
+`Unpaid` | `Paid` | `Cancelled` — `Cash` | `Transfer`
+
 ---
 
 ## 1. Health Check (`/api/health`)
@@ -311,11 +314,12 @@ All endpoints require `[Authorize]`.
 - **Rules:**
   - `Customer`: may ONLY set `status = "Cancelled"` and ONLY when current status is `Pending` or `Confirmed` (`403`/`400` otherwise).
   - `Staff`/`Admin`: may transition `Pending -> Confirmed|Cancelled`, `Confirmed -> InProgress|Cancelled`, `InProgress -> Completed|Cancelled`, and assign `staffId` / `staffNotes`. Cannot change from `Completed` or `Cancelled` (`400`).
+  - Khi chuyển sang `Completed`, API tự sinh 1 hóa đơn `Unpaid` với `totalAmount = totalPrice` (xem mục 14). Mỗi lịch hẹn chỉ có 1 hóa đơn.
 - **Responses:** `200 OK` (`AppointmentDto`), `400`, `403`, `404`
 
 ### `DELETE /api/appointments/{id}`
 - **Auth:** `[Authorize]`
-- **Rules:** `Admin` can delete any; `Customer` can delete own ONLY if `Pending` or `Cancelled` (`403`/`400` otherwise). `409` if referenced by health records or reviews.
+- **Rules:** `Admin` can delete any; `Customer` can delete own ONLY if `Pending` or `Cancelled` (`403`/`400` otherwise). `409` if referenced by health records, reviews or an invoice.
 - **Responses:** `204 No Content`, `400`, `403`, `404`, `409`
 
 ---
@@ -399,6 +403,8 @@ All endpoints require `[Authorize]`.
   "totalPets": 6,
   "totalCustomers": 2,
   "averageRating": 4.8,
+  "collectedRevenue": 2490000,
+  "occupiedRooms": 1,
   "statusBreakdown": [
     { "status": "Pending", "count": 1 },
     { "status": "Confirmed", "count": 1 },
@@ -416,6 +422,9 @@ All endpoints require `[Authorize]`.
   "recentAppointments": []
 }
 ```
+- `totalRevenue`: tổng `totalPrice` các lịch hẹn `Completed` (giữ nguyên như cũ).
+- `collectedRevenue`: tổng `totalAmount` các hóa đơn `Paid` (tiền đã thu thực tế, gồm cả lịch hẹn và lưu trú).
+- `occupiedRooms`: số phòng đang có lượt lưu trú `CheckedIn`.
 
 ---
 
@@ -573,4 +582,48 @@ Kiến trúc module: `PetRoomsController` → `IBoardingService` (nghiệp vụ)
 - **Rules:**
   - `Customer`: chỉ được `Cancelled` lượt của mình khi đang `Pending` hoặc `Confirmed`.
   - `Staff`/`Admin`: `Pending → Confirmed|Cancelled`, `Confirmed → CheckedIn|Cancelled`, `CheckedIn → CheckedOut`. Chỉ check-in khi đã tới `checkInDate`. Ghi nhận `actualCheckInAt` / `actualCheckOutAt`.
+  - Khi chuyển sang `CheckedOut`, API tự sinh 1 hóa đơn `Unpaid` với `totalAmount = totalPrice` (xem mục 14). Mỗi lượt lưu trú chỉ có 1 hóa đơn.
 - **Responses:** `200 OK` (`BoardingDto`), `400`, `403`, `404`
+
+---
+
+## 14. Invoices - Thanh toán / Hóa đơn (`/api/invoices`)
+
+Kiến trúc module: `InvoicesController` → `IInvoiceService` (nghiệp vụ) → `IInvoiceRepository` (EF Core) → SQL Server.
+Bảng `Invoices` trên database cũ được tạo bởi `Data/InvoiceSchemaInitializer.cs` (chạy sau `HotelSchemaInitializer`).
+
+**Tự sinh hóa đơn** (không có endpoint tạo tay):
+- `PATCH /api/appointments/{id}/status` sang `Completed` → hóa đơn cho lịch hẹn.
+- `PATCH /api/boardings/{id}/status` sang `CheckedOut` → hóa đơn cho lượt lưu trú.
+- Hóa đơn sinh ra ở trạng thái `Unpaid`, `totalAmount` lấy từ `totalPrice` của nguồn. Gọi lại không tạo trùng: mỗi nguồn chỉ 1 hóa đơn (unique index có điều kiện trên `AppointmentId` và `BoardingId`).
+- `invoiceCode`: `HD-YYYYMMDD-XXX` theo ngày tạo hóa đơn, duy nhất.
+- Ràng buộc DB `CK_Invoices_Source`: đúng 1 trong 2 cột `AppointmentId`, `BoardingId` có giá trị.
+
+`InvoiceDto`: `{ id, invoiceCode, customerId, customerName, customerPhone?, customerEmail, sourceType, appointmentId?, boardingId?, sourceCode, petName, serviceDate, totalAmount, status, paymentMethod?, paidAt?, collectedByStaffId?, collectedByStaffName?, notes?, createdAt, updatedAt }`
+- `sourceType`: `Appointment` | `Boarding`; `sourceCode`: mã lịch hẹn `PC-...` hoặc mã lưu trú `BD-...`
+- `serviceDate`: ngày hẹn (lịch hẹn) hoặc ngày trả phòng (lưu trú)
+
+`InvoiceDetailDto` = `InvoiceDto` + `{ petSpecies, staffName?, lines: [{ description, unit, quantity, unitPrice, amount }] }`
+- Lịch hẹn: mỗi dịch vụ 1 dòng (`unit = "lượt"`). Lưu trú: 1 dòng tính theo đêm (`unit = "đêm"`).
+
+### `GET /api/invoices`
+- **Auth:** `[Authorize]`. `Customer` chỉ thấy hóa đơn của mình; `Staff`/`Admin` thấy tất cả.
+- **Query:** `status?` (`Unpaid|Paid|Cancelled`), `search?` (mã hóa đơn, mã lịch hẹn/lưu trú, tên/SĐT khách, tên bé), `page=1`, `pageSize=10` (tối đa 100)
+- **Sắp xếp:** mới tạo trước.
+- **Responses:** `200 OK` (`PagedResult<InvoiceDto>`)
+
+### `GET /api/invoices/{id}`
+- **Auth:** `[Authorize]` (Customer phải là chủ hóa đơn, `403`)
+- **Responses:** `200 OK` (`InvoiceDetailDto`), `403`, `404`
+
+### `PATCH /api/invoices/{id}/pay`
+- **Auth:** `[Authorize(Roles = "Staff,Admin")]`
+- **Request Body (`PayInvoiceRequest`):** `{ "paymentMethod": "Cash", "notes": "Mã GD 123456" }` (`notes` tùy chọn, tối đa 500 ký tự)
+- **Rules:** Chỉ thu tiền hóa đơn `Unpaid` (`400` nếu đã `Paid` hoặc `Cancelled`). Ghi `status = Paid`, `paymentMethod`, `paidAt = now`, `collectedByStaffId = người đang đăng nhập`. Hóa đơn `Paid` không được sửa hay hủy.
+- **Responses:** `200 OK` (`InvoiceDetailDto`), `400`, `401`, `403`, `404`
+
+### `PATCH /api/invoices/{id}/cancel`
+- **Auth:** `[Authorize(Roles = "Admin")]`
+- **Request Body (`CancelInvoiceRequest`):** `{ "reason": "Khách được miễn phí do lỗi lịch hẹn" }` (bắt buộc, tối đa 500 ký tự)
+- **Rules:** Chỉ hủy hóa đơn `Unpaid` (`400` nếu `Paid` hoặc đã `Cancelled`). Lý do được lưu vào `notes`. Hóa đơn đã hủy không thu tiền được và nguồn không sinh hóa đơn mới.
+- **Responses:** `200 OK` (`InvoiceDetailDto`), `400`, `401`, `403`, `404`

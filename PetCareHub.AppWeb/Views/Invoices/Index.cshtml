@@ -1,0 +1,91 @@
+@model MyInvoicesViewModel
+@{
+    ViewData["Title"] = "Hóa đơn của tôi";
+    var statuses = new[]
+    {
+        ("", "Tất cả"),
+        ("Unpaid", "Chờ thanh toán"),
+        ("Paid", "Đã thanh toán"),
+        ("Cancelled", "Đã hủy")
+    };
+}
+
+<div class="pch-container pch-section">
+    <div class="pch-section-header">
+        <div>
+            <h1 class="pch-section-title">Hóa Đơn Của Tôi</h1>
+            <p class="pch-section-sub">Hóa đơn được lập tự động khi lịch hẹn hoàn thành hoặc khi trả bé ở khách sạn</p>
+        </div>
+    </div>
+
+    <div class="pch-card" style="margin-bottom:22px;">
+        <div class="pch-pills">
+            @foreach (var (code, label) in statuses)
+            {
+                <a href="/Invoices?status=@code" class="pch-pill @((Model.StatusFilter ?? "") == code ? "active" : "")">@label</a>
+            }
+        </div>
+    </div>
+
+    @if (!Model.Invoices.Items.Any())
+    {
+        <div class="pch-card" style="text-align:center; padding:42px;">
+            <h3 style="margin-top:0;">Chưa có hóa đơn nào</h3>
+            <p style="color:var(--pch-text-muted); margin-bottom:0;">Hóa đơn sẽ xuất hiện ở đây sau khi dịch vụ hoàn thành.</p>
+        </div>
+    }
+    else
+    {
+        <div style="display:flex; flex-direction:column; gap:16px;">
+            @foreach (var inv in Model.Invoices.Items)
+            {
+                <div class="pch-card">
+                    <div style="display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:12px;">
+                        <div>
+                            <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+                                <strong style="font-size:1.1rem;">@inv.InvoiceCode</strong>
+                                <span class="pch-badge @InvoiceUi.StatusBadge(inv.Status)">@InvoiceUi.StatusLabel(inv.Status)</span>
+                            </div>
+                            <div style="margin-top:6px; color:var(--pch-text-muted); font-size:0.92rem;">
+                                @InvoiceUi.SourceLabel(inv.SourceType): <strong>@inv.SourceCode</strong> • Bé: <strong>@inv.PetName</strong>
+                            </div>
+                            <div style="margin-top:4px; color:var(--pch-text-muted); font-size:0.92rem;">
+                                Lập ngày: <strong>@InvoiceUi.FormatDateTime(inv.CreatedAt)</strong>
+                                @if (inv.Status == "Paid")
+                                {
+                                    <span> • Thanh toán: <strong>@InvoiceUi.PaymentMethodLabel(inv.PaymentMethod)</strong> lúc @InvoiceUi.FormatDateTime(inv.PaidAt)</span>
+                                }
+                            </div>
+                        </div>
+                        <div style="text-align:right;">
+                            <div class="pch-price">@UiHelpers.FormatVnd(inv.TotalAmount)</div>
+                            <a href="/Invoices/Details/@inv.Id" class="pch-btn pch-btn-outline pch-btn-sm" style="margin-top:8px;">Xem &amp; in hóa đơn</a>
+                        </div>
+                    </div>
+                    @if (inv.Status == "Unpaid")
+                    {
+                        <div style="margin:12px 0 0; padding:10px 14px; background:var(--pch-warning-soft); border-radius:10px; font-size:0.9rem;">
+                            Vui lòng thanh toán tại quầy (tiền mặt hoặc chuyển khoản). Nhân viên sẽ xác nhận ngay sau khi nhận tiền.
+                        </div>
+                    }
+                    @if (inv.Status == "Cancelled" && !string.IsNullOrWhiteSpace(inv.Notes))
+                    {
+                        <div style="margin:12px 0 0; padding:10px 14px; background:var(--pch-surface-muted); border-radius:10px; font-size:0.9rem;">
+                            <strong>Lý do hủy:</strong> @inv.Notes
+                        </div>
+                    }
+                </div>
+            }
+        </div>
+
+        @if (Model.Invoices.TotalPages > 1)
+        {
+            <div style="display:flex; justify-content:center; gap:8px; margin-top:24px; flex-wrap:wrap;">
+                @for (int p = 1; p <= Model.Invoices.TotalPages; p++)
+                {
+                    <a href="/Invoices?status=@Model.StatusFilter&page=@p" class="pch-pill @(p == Model.Page ? "active" : "")">Trang @p</a>
+                }
+            </div>
+        }
+    }
+</div>
