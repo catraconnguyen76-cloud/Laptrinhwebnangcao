@@ -36,6 +36,7 @@
                 <a href="/" class="pch-nav-link @(currentController == "Home" ? "active" : "")">Trang chủ</a>
                 <a href="/Services" class="pch-nav-link @(currentController == "Services" ? "active" : "")">Dịch vụ</a>
                 <a href="/Bookings/Create" class="pch-nav-link @(currentController == "Bookings" && currentAction == "Create" ? "active" : "")">Đặt lịch</a>
+                <a href="/Hotel" class="pch-nav-link @(currentController == "Hotel" ? "active" : "")">Khách sạn</a>
                 @if (currentUser is not null)
                 {
                     <a href="/Pets" class="pch-nav-link @(currentController == "Pets" ? "active" : "")">Thú cưng</a>

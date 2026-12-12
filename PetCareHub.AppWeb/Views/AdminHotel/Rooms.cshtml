@@ -1,0 +1,154 @@
+@model AdminRoomsViewModel
+@inject PetCareApiClient ApiClient
+@{
+    ViewData["Title"] = "Quản lý Phòng lưu trú";
+    var isAdmin = ApiClient.GetCurrentUser()?.Role == "Admin";
+}
+
+<div class="pch-container pch-admin-shell">
+    <partial name="_AdminNav" />
+
+    <div>
+        <div class="pch-section-header" style="margin-bottom: 18px;">
+            <div>
+                <h1 class="pch-section-title" style="font-size: 1.65rem;">Phòng Lưu Trú</h1>
+                <p class="pch-section-sub">Danh sách phòng khách sạn thú cưng, giá theo đêm và tình trạng</p>
+            </div>
+            @if (isAdmin)
+            {
+                <button type="button" class="pch-btn pch-btn-primary pch-btn-sm" onclick="openRoomModal()">+ Thêm phòng</button>
+            }
+        </div>
+
+        <div class="pch-table-wrap">
+            <table class="pch-table">
+                <thead>
+                    <tr>
+                        <th>Mã</th>
+                        <th>Tên phòng</th>
+                        <th>Loại</th>
+                        <th>Giá / đêm</th>
+                        <th>Tình trạng</th>
+                        <th>Hôm nay</th>
+                        @if (isAdmin) { <th>Thao tác</th> }
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var r in Model.Rooms)
+                    {
+                        <tr style="@(r.IsActive ? "" : "opacity:0.55;")">
+                            <td><strong>@r.Code</strong></td>
+                            <td>
+                                @r.Name
+                                @if (!string.IsNullOrWhiteSpace(r.Description))
+                                {
+                                    <div style="font-size:0.8rem; color:var(--pch-text-muted);">@r.Description</div>
+                                }
+                            </td>
+                            <td>@r.RoomType</td>
+                            <td><strong style="color:var(--pch-primary);">@UiHelpers.FormatVnd(r.PricePerNight)</strong></td>
+                            <td>
+                                <span class="pch-badge @(r.Status == "Available" ? "pch-badge-secondary" : "pch-badge-warning")">@HotelUi.RoomStatusLabel(r.Status)</span>
+                                @if (!r.IsActive) { <span class="pch-badge pch-badge-muted">Ngừng hoạt động</span> }
+                            </td>
+                            <td>@(r.IsBookedToday ? "Có khách" : "Trống")</td>
+                            @if (isAdmin)
+                            {
+                                <td>
+                                    <div style="display:flex; gap:6px;">
+                                        <button type="button" class="pch-btn pch-btn-outline pch-btn-sm"
+                                                onclick='openRoomModal(@Html.Raw(System.Text.Json.JsonSerializer.Serialize(r, new System.Text.Json.JsonSerializerOptions { PropertyNamingPolicy = System.Text.Json.JsonNamingPolicy.CamelCase })))'>Sửa</button>
+                                        <form method="post" action="/Admin/DeleteRoom" onsubmit="return confirm('Xóa phòng @r.Code?');">
+                                            <input type="hidden" name="id" value="@r.Id" />
+                                            <button type="submit" class="pch-btn pch-btn-danger pch-btn-sm">Xóa</button>
+                                        </form>
+                                    </div>
+                                </td>
+                            }
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+@if (isAdmin)
+{
+    <div class="pch-modal-backdrop" id="roomModal">
+        <div class="pch-modal">
+            <div class="pch-modal-header">
+                <h3 style="margin:0;" id="roomModalTitle">Thêm phòng</h3>
+                <button type="button" class="pch-close-btn" onclick="PetCareUI.closeModal('roomModal')">×</button>
+            </div>
+            <form method="post" action="/Admin/SaveRoom">
+                <input type="hidden" name="id" id="roomId" />
+                <div class="pch-grid-2">
+                    <div class="pch-form-group">
+                        <label class="pch-label">Mã phòng</label>
+                        <input type="text" name="code" id="roomCode" class="pch-input" maxlength="20" required />
+                    </div>
+                    <div class="pch-form-group">
+                        <label class="pch-label">Loại phòng</label>
+                        <select name="roomType" id="roomType" class="pch-select">
+                            @foreach (var t in HotelUi.RoomTypes)
+                            {
+                                <option value="@t">@t</option>
+                            }
+                        </select>
+                    </div>
+                </div>
+                <div class="pch-form-group">
+                    <label class="pch-label">Tên phòng</label>
+                    <input type="text" name="name" id="roomName" class="pch-input" maxlength="100" required />
+                </div>
+                <div class="pch-grid-2">
+                    <div class="pch-form-group">
+                        <label class="pch-label">Giá mỗi đêm (VNĐ)</label>
+                        <input type="number" name="pricePerNight" id="roomPrice" class="pch-input" min="1000" step="1000" required />
+                    </div>
+                    <div class="pch-form-group">
+                        <label class="pch-label">Tình trạng</label>
+                        <select name="status" id="roomStatus" class="pch-select">
+                            <option value="Available">Sẵn sàng</option>
+                            <option value="Maintenance">Bảo trì</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="pch-form-group">
+                    <label class="pch-label">Mô tả</label>
+                    <textarea name="description" id="roomDescription" class="pch-textarea" rows="2" maxlength="500"></textarea>
+                </div>
+                <div class="pch-form-group">
+                    <label class="pch-label">Ảnh (URL)</label>
+                    <input type="text" name="imageUrl" id="roomImage" class="pch-input" placeholder="/images/service-hotel.jpg" />
+                </div>
+                <div class="pch-form-group">
+                    <label><input type="checkbox" name="isActive" id="roomActive" value="true" checked /> Đang hoạt động</label>
+                    <input type="hidden" name="isActive" value="false" />
+                </div>
+                <div style="display:flex; justify-content:flex-end; gap:10px;">
+                    <button type="button" class="pch-btn pch-btn-outline" onclick="PetCareUI.closeModal('roomModal')">Đóng</button>
+                    <button type="submit" class="pch-btn pch-btn-primary">Lưu phòng</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        function openRoomModal(room) {
+            room = room || {};
+            document.getElementById('roomModalTitle').textContent = room.id ? 'Sửa phòng ' + room.code : 'Thêm phòng';
+            document.getElementById('roomId').value = room.id || '';
+            document.getElementById('roomCode').value = room.code || '';
+            document.getElementById('roomName').value = room.name || '';
+            document.getElementById('roomType').value = room.roomType || 'Chó nhỏ';
+            document.getElementById('roomPrice').value = room.pricePerNight || '';
+            document.getElementById('roomStatus').value = room.status || 'Available';
+            document.getElementById('roomDescription').value = room.description || '';
+            document.getElementById('roomImage').value = room.imageUrl || '';
+            document.getElementById('roomActive').checked = room.id ? !!room.isActive : true;
+            PetCareUI.openModal('roomModal');
+        }
+    </script>
+}

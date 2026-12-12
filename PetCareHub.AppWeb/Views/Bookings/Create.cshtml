@@ -8,6 +8,7 @@
         <div>
             <h1 class="pch-section-title">Đặt Lịch Chăm Sóc Thú Cưng</h1>
             <p class="pch-section-sub">Hoàn tất 3 bước đơn giản — kiểm tra khung giờ trống theo thời gian thực</p>
+            <p class="pch-section-sub" style="margin-top:4px;">Cần gửi bé lưu trú qua đêm? <a href="/Hotel">Đặt phòng tại Khách sạn thú cưng</a></p>
         </div>
         <a href="/Bookings" class="pch-btn pch-btn-outline">Xem lịch hẹn của tôi</a>
     </div>
@@ -536,11 +537,11 @@ async function runBookingAiRecommend() {
                     <div style="font-size:0.82rem; color:var(--pch-text-muted); flex:1;">${PetCareUI.escapeHtml(r.reason || '')}</div>
                     <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-top:4px;">
                         <span class="pch-price" style="font-size:1rem;">${PetCareUI.formatCurrency(r.price)} <small style="color:var(--pch-text-muted); font-weight:600;">(${r.durationMinutes}p)</small></span>
-                        <button type="button" class="pch-btn ${isChecked ? 'pch-btn-secondary' : 'pch-btn-primary'} pch-btn-sm"
+                        ${cb ? `<button type="button" class="pch-btn ${isChecked ? 'pch-btn-secondary' : 'pch-btn-primary'} pch-btn-sm"
                                 data-ai-pick="${r.serviceId}"
                                 onclick="toggleAiRecommendedService(${r.serviceId}, this)">
                             ${isChecked ? 'Đã chọn ✓' : 'Chọn ngay'}
-                        </button>
+                        </button>` : `<a href="/Hotel" class="pch-btn pch-btn-outline pch-btn-sm">Đặt phòng lưu trú</a>`}
                     </div>
                 </div>`;
         }).join('');

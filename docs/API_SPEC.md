@@ -501,3 +501,76 @@ Engine: **ML.NET (`Microsoft.ML 5.0.1` - 100% C#)** with 3 trained `.zip` models
 - **Auth:** `[Authorize(Roles = "Admin,Staff")]`
 - **Behavior:** Retrains all 3 ML.NET models from curated + live DB data, re-evaluates 80/20 holdout metrics, overwrites `MLModels/*.zip`, and returns updated `MlStatusResponse`.
 
+
+---
+
+## 12. Pet Hotel - Rooms (`/api/pet-rooms`)
+
+Kiến trúc module: `PetRoomsController` → `IBoardingService` (nghiệp vụ) → `IPetRoomRepository` / `IBoardingRepository` (EF Core) → SQL Server.
+
+`PetRoomDto`: `{ id, code, name, roomType, pricePerNight, description?, imageUrl?, status, isActive, isBookedToday }`
+- `roomType`: `Chó nhỏ` | `Chó lớn` | `Mèo`
+- `status`: `Available` | `Maintenance`
+
+### `GET /api/pet-rooms`
+- **Auth:** Public. `includeInactive=true` chỉ có tác dụng với `Staff`/`Admin`.
+- **Query:** `roomType?`, `includeInactive?`
+- **Responses:** `200 OK` (`PetRoomDto[]`)
+
+### `GET /api/pet-rooms/{id}`
+- **Auth:** Public
+- **Responses:** `200 OK` (`PetRoomDto`), `404`
+
+### `GET /api/pet-rooms/available`
+- **Auth:** Public
+- **Query:** `checkIn` (YYYY-MM-DD), `checkOut` (YYYY-MM-DD), `petId?`
+- **Rules:** Trả về phòng đang hoạt động, `status = Available`, không có lượt lưu trú `Pending|Confirmed|CheckedIn` giao với khoảng `[checkIn, checkOut)`. Có `petId` thì lọc thêm theo loại phòng phù hợp với thú cưng.
+- **Responses:** `200 OK` (`PetRoomDto[]`), `400` (thiếu/sai ngày), `404` (không thấy thú cưng)
+
+### `POST /api/pet-rooms` · `PUT /api/pet-rooms/{id}`
+- **Auth:** `Admin`
+- **Request Body (`CreatePetRoomRequest`):** `{ code, name, roomType, pricePerNight, description?, imageUrl?, status, isActive }`
+- **Rules:** `code` được chuẩn hóa in hoa và phải duy nhất (`409`).
+- **Responses:** `201 Created` / `200 OK` (`PetRoomDto`), `400`, `404`, `409`
+
+### `DELETE /api/pet-rooms/{id}`
+- **Auth:** `Admin`
+- **Rules:** Không xóa phòng đã có lịch sử lưu trú (`409`), thay vào đó đặt `isActive = false`.
+- **Responses:** `204 No Content`, `404`, `409`
+
+---
+
+## 13. Pet Hotel - Boardings (`/api/boardings`)
+
+`BoardingDto`: `{ id, boardingCode, customerId, customerName, customerPhone?, petId, petName, petSpecies, roomId, roomCode, roomName, roomType, checkInDate, checkOutDate, nights, pricePerNight, totalPrice, status, customerNotes?, staffNotes?, actualCheckInAt?, actualCheckOutAt?, createdAt, updatedAt }`
+- `status`: `Pending` → `Confirmed` → `CheckedIn` → `CheckedOut`, hoặc `Cancelled`
+- `boardingCode`: `BD-YYYYMMDD-XXX` (theo ngày nhận phòng)
+
+### `GET /api/boardings`
+- **Auth:** `[Authorize]`. `Customer` chỉ thấy lượt của mình; `Staff`/`Admin` thấy tất cả.
+- **Query:** `status?`, `search?` (mã lưu trú, tên khách, tên bé, mã phòng), `page=1`, `pageSize=10`
+- **Responses:** `200 OK` (`PagedResult<BoardingDto>`)
+
+### `GET /api/boardings/{id}`
+- **Auth:** `[Authorize]` (Customer phải là chủ, `403`)
+- **Responses:** `200 OK` (`BoardingDto`), `403`, `404`
+
+### `POST /api/boardings`
+- **Auth:** `[Authorize]`
+- **Request Body (`CreateBoardingRequest`):** `{ petId, roomId, checkInDate, checkOutDate, customerNotes? }`
+- **Rules:**
+  - `checkInDate` không ở quá khứ; `checkOutDate > checkInDate`; tối đa 30 đêm (`400`).
+  - `Customer` chỉ đặt cho thú cưng của mình (`403`); `Staff`/`Admin` đặt hộ được.
+  - Phòng phải hoạt động và `Available` (`400`/`404`).
+  - Loại phòng phù hợp: Mèo → phòng `Mèo`; Chó → phòng Chó, chó trên 10kg bắt buộc `Chó lớn`; loài khác → phòng bất kỳ (`400`).
+  - Không trùng phòng và không trùng lịch của cùng một thú cưng (`409`). Ngày trả của lượt trước trùng ngày nhận của lượt sau thì hợp lệ.
+  - `nights = checkOutDate - checkInDate`, `totalPrice = nights × pricePerNight` (chốt giá tại thời điểm đặt).
+- **Responses:** `201 Created` (`BoardingDto`), `400`, `403`, `404`, `409`
+
+### `PATCH /api/boardings/{id}/status`
+- **Auth:** `[Authorize]`
+- **Request Body (`UpdateBoardingStatusRequest`):** `{ status, staffNotes? }`
+- **Rules:**
+  - `Customer`: chỉ được `Cancelled` lượt của mình khi đang `Pending` hoặc `Confirmed`.
+  - `Staff`/`Admin`: `Pending → Confirmed|Cancelled`, `Confirmed → CheckedIn|Cancelled`, `CheckedIn → CheckedOut`. Chỉ check-in khi đã tới `checkInDate`. Ghi nhận `actualCheckInAt` / `actualCheckOutAt`.
+- **Responses:** `200 OK` (`BoardingDto`), `400`, `403`, `404`

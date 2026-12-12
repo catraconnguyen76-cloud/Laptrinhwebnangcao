@@ -17,6 +17,8 @@ public class PetCareDbContext : DbContext
     public DbSet<AppointmentItem> AppointmentItems => Set<AppointmentItem>();
     public DbSet<HealthRecord> HealthRecords => Set<HealthRecord>();
     public DbSet<Review> Reviews => Set<Review>();
+    public DbSet<PetRoom> PetRooms => Set<PetRoom>();
+    public DbSet<Boarding> Boardings => Set<Boarding>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -141,6 +143,49 @@ public class PetCareDbContext : DbContext
             entity.HasOne(r => r.Service)
                 .WithMany(s => s.Reviews)
                 .HasForeignKey(r => r.ServiceId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<PetRoom>(entity =>
+        {
+            entity.HasIndex(r => r.Code).IsUnique();
+            entity.Property(r => r.Code).HasMaxLength(20);
+            entity.Property(r => r.Name).HasMaxLength(100);
+            entity.Property(r => r.RoomType).HasMaxLength(20);
+            entity.Property(r => r.PricePerNight).HasColumnType("decimal(18,0)");
+            entity.Property(r => r.Description).HasMaxLength(500);
+            entity.Property(r => r.ImageUrl).HasMaxLength(500);
+            entity.Property(r => r.Status).HasMaxLength(20).HasDefaultValue("Available");
+            entity.Property(r => r.IsActive).HasDefaultValue(true);
+            entity.Property(r => r.CreatedAt).HasDefaultValueSql("GETUTCDATE()");
+        });
+
+        modelBuilder.Entity<Boarding>(entity =>
+        {
+            entity.HasIndex(b => b.BoardingCode).IsUnique();
+            entity.HasIndex(b => new { b.RoomId, b.CheckInDate, b.CheckOutDate });
+            entity.Property(b => b.BoardingCode).HasMaxLength(20);
+            entity.Property(b => b.PricePerNight).HasColumnType("decimal(18,0)");
+            entity.Property(b => b.TotalPrice).HasColumnType("decimal(18,0)");
+            entity.Property(b => b.Status).HasMaxLength(20).HasDefaultValue("Pending");
+            entity.Property(b => b.CustomerNotes).HasMaxLength(500);
+            entity.Property(b => b.StaffNotes).HasMaxLength(500);
+            entity.Property(b => b.CreatedAt).HasDefaultValueSql("GETUTCDATE()");
+            entity.Property(b => b.UpdatedAt).HasDefaultValueSql("GETUTCDATE()");
+
+            entity.HasOne(b => b.Customer)
+                .WithMany()
+                .HasForeignKey(b => b.CustomerId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasOne(b => b.Pet)
+                .WithMany()
+                .HasForeignKey(b => b.PetId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasOne(b => b.Room)
+                .WithMany(r => r.Boardings)
+                .HasForeignKey(b => b.RoomId)
                 .OnDelete(DeleteBehavior.Restrict);
         });
     }

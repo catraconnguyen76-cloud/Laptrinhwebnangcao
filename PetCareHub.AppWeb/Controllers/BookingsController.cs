@@ -6,6 +6,8 @@ namespace PetCareHub.AppWeb.Controllers;
 
 public class BookingsController : Controller
 {
+    private const string HotelCategorySlug = "khach-san-thu-cung";
+
     private readonly PetCareApiClient _api;
 
     public BookingsController(PetCareApiClient api)
@@ -58,11 +60,21 @@ public class BookingsController : Controller
 
         await Task.WhenAll(petsTask, servicesTask, catsTask, staffTask);
 
+        // Khách sạn thú cưng tính theo đêm nên đặt ở trang /Hotel, ẩn khỏi form đặt lịch theo khung giờ
+        var hotelCategoryIds = (catsTask.Result.Data ?? new List<CategoryDto>())
+            .Where(c => c.Slug == HotelCategorySlug)
+            .Select(c => c.Id)
+            .ToHashSet();
+
         var vm = new CreateBookingViewModel
         {
             Pets = petsTask.Result.Data ?? new List<PetDto>(),
-            Services = servicesTask.Result.Data?.Items ?? new List<ServiceDto>(),
-            Categories = catsTask.Result.Data ?? new List<CategoryDto>(),
+            Services = (servicesTask.Result.Data?.Items ?? new List<ServiceDto>())
+                .Where(s => !hotelCategoryIds.Contains(s.CategoryId))
+                .ToList(),
+            Categories = (catsTask.Result.Data ?? new List<CategoryDto>())
+                .Where(c => !hotelCategoryIds.Contains(c.Id))
+                .ToList(),
             StaffMembers = staffTask.Result.Data ?? new List<StaffSummaryDto>(),
             PreselectedServiceId = serviceId,
             PreselectedPetId = petId,

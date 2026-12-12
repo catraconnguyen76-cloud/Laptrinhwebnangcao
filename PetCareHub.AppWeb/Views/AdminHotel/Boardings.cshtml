@@ -1,0 +1,151 @@
+@model AdminBoardingsViewModel
+@{
+    ViewData["Title"] = "Quản lý Lưu trú";
+    var statuses = new[]
+    {
+        ("", "Tất cả"),
+        ("Pending", "Chờ xác nhận"),
+        ("Confirmed", "Đã xác nhận"),
+        ("CheckedIn", "Đang lưu trú"),
+        ("CheckedOut", "Đã trả phòng"),
+        ("Cancelled", "Đã hủy")
+    };
+    var today = DateOnly.FromDateTime(DateTime.Today);
+}
+
+<div class="pch-container pch-admin-shell">
+    <partial name="_AdminNav" />
+
+    <div>
+        <div class="pch-section-header" style="margin-bottom: 18px;">
+            <div>
+                <h1 class="pch-section-title" style="font-size: 1.65rem;">Quản Lý Lưu Trú</h1>
+                <p class="pch-section-sub">Xác nhận đặt phòng, nhận bé (check-in), trả bé (check-out)</p>
+            </div>
+            <a href="/Admin/Rooms" class="pch-btn pch-btn-outline pch-btn-sm">Danh sách phòng</a>
+        </div>
+
+        <div class="pch-card" style="margin-bottom: 20px;">
+            <div class="pch-pills" style="margin-bottom: 14px;">
+                @foreach (var (code, label) in statuses)
+                {
+                    <a href="/Admin/Boardings?status=@code&search=@Model.Search"
+                       class="pch-pill @((Model.StatusFilter ?? "") == code ? "active" : "")">@label</a>
+                }
+            </div>
+            <form method="get" action="/Admin/Boardings" style="display:flex; flex-wrap:wrap; gap:10px; align-items:end;">
+                <input type="hidden" name="status" value="@Model.StatusFilter" />
+                <div>
+                    <label class="pch-label">Tìm kiếm</label>
+                    <input type="text" name="search" value="@Model.Search" class="pch-input" placeholder="Mã lưu trú, khách, tên bé, mã phòng..." />
+                </div>
+                <button type="submit" class="pch-btn pch-btn-secondary pch-btn-sm">Lọc dữ liệu</button>
+                <a href="/Admin/Boardings" class="pch-btn pch-btn-outline pch-btn-sm">Đặt lại</a>
+            </form>
+        </div>
+
+        @if (!Model.Boardings.Items.Any())
+        {
+            <div class="pch-card" style="text-align:center; padding:36px;">
+                <h3 style="margin-top:0;">Không có lượt lưu trú phù hợp</h3>
+            </div>
+        }
+        else
+        {
+            <div class="pch-table-wrap">
+                <table class="pch-table">
+                    <thead>
+                        <tr>
+                            <th>Mã lưu trú</th>
+                            <th>Khách hàng &amp; Bé</th>
+                            <th>Phòng</th>
+                            <th>Thời gian</th>
+                            <th>Tổng tiền</th>
+                            <th>Trạng thái</th>
+                            <th>Thao tác</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var b in Model.Boardings.Items)
+                        {
+                            <tr>
+                                <td><strong>@b.BoardingCode</strong></td>
+                                <td>
+                                    <div style="font-weight:700;">@b.CustomerName</div>
+                                    <div style="font-size:0.82rem; color:var(--pch-text-muted);">@(b.CustomerPhone ?? "--")</div>
+                                    <div style="font-size:0.84rem; margin-top:2px;">Bé: <strong>@b.PetName</strong> (@b.PetSpecies)</div>
+                                    @if (!string.IsNullOrWhiteSpace(b.CustomerNotes))
+                                    {
+                                        <div style="font-size:0.78rem; color:var(--pch-text-muted); margin-top:3px;">Ghi chú: @b.CustomerNotes</div>
+                                    }
+                                </td>
+                                <td>
+                                    <strong>@b.RoomCode</strong>
+                                    <div style="font-size:0.82rem; color:var(--pch-text-muted);">@b.RoomType</div>
+                                </td>
+                                <td style="font-size:0.86rem;">
+                                    @b.CheckInDate.ToString("dd/MM/yyyy") → @b.CheckOutDate.ToString("dd/MM/yyyy")
+                                    <div style="color:var(--pch-text-muted);">@b.Nights đêm</div>
+                                </td>
+                                <td><strong style="color:var(--pch-primary);">@UiHelpers.FormatVnd(b.TotalPrice)</strong></td>
+                                <td><span class="pch-badge @HotelUi.BoardingStatusBadge(b.Status)">@HotelUi.BoardingStatusLabel(b.Status)</span></td>
+                                <td>
+                                    <div style="display:flex; flex-direction:column; gap:6px; min-width:130px;">
+                                        @if (b.Status == "Pending")
+                                        {
+                                            <form method="post" action="/Admin/UpdateBoardingStatus">
+                                                <input type="hidden" name="id" value="@b.Id" />
+                                                <input type="hidden" name="status" value="Confirmed" />
+                                                <button type="submit" class="pch-btn pch-btn-secondary pch-btn-sm" style="width:100%;">Xác nhận</button>
+                                            </form>
+                                        }
+                                        @if (b.Status == "Confirmed")
+                                        {
+                                            <form method="post" action="/Admin/UpdateBoardingStatus">
+                                                <input type="hidden" name="id" value="@b.Id" />
+                                                <input type="hidden" name="status" value="CheckedIn" />
+                                                <button type="submit" class="pch-btn pch-btn-primary pch-btn-sm" style="width:100%;" disabled="@(today < b.CheckInDate)"
+                                                        title="@(today < b.CheckInDate ? "Chưa tới ngày nhận phòng" : "")">Nhận bé (Check-in)</button>
+                                            </form>
+                                        }
+                                        @if (b.Status == "CheckedIn")
+                                        {
+                                            <form method="post" action="/Admin/UpdateBoardingStatus" onsubmit="return confirm('Trả bé @b.PetName và kết thúc lượt lưu trú @b.BoardingCode?');">
+                                                <input type="hidden" name="id" value="@b.Id" />
+                                                <input type="hidden" name="status" value="CheckedOut" />
+                                                <input type="text" name="staffNotes" class="pch-input" placeholder="Ghi chú khi trả bé" style="margin-bottom:6px;" />
+                                                <button type="submit" class="pch-btn pch-btn-secondary pch-btn-sm" style="width:100%;">Trả bé (Check-out)</button>
+                                            </form>
+                                        }
+                                        @if (b.Status is "Pending" or "Confirmed")
+                                        {
+                                            <form method="post" action="/Admin/UpdateBoardingStatus" onsubmit="return confirm('Hủy lượt lưu trú @b.BoardingCode?');">
+                                                <input type="hidden" name="id" value="@b.Id" />
+                                                <input type="hidden" name="status" value="Cancelled" />
+                                                <button type="submit" class="pch-btn pch-btn-danger pch-btn-sm" style="width:100%;">Hủy</button>
+                                            </form>
+                                        }
+                                        @if (b.Status is "CheckedOut" or "Cancelled")
+                                        {
+                                            <span style="font-size:0.82rem; color:var(--pch-text-muted);">Đã kết thúc</span>
+                                        }
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+
+            @if (Model.Boardings.TotalPages > 1)
+            {
+                <div style="display:flex; justify-content:center; gap:8px; margin-top:20px; flex-wrap:wrap;">
+                    @for (int p = 1; p <= Model.Boardings.TotalPages; p++)
+                    {
+                        <a href="/Admin/Boardings?status=@Model.StatusFilter&search=@Model.Search&page=@p" class="pch-pill @(p == Model.Page ? "active" : "")">Trang @p</a>
+                    }
+                </div>
+            }
+        }
+    </div>
+</div>

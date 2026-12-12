@@ -236,6 +236,66 @@ BEGIN
 END
 GO
 
+-- ---------------------------------------------------------------------------
+-- Module Khách sạn thú cưng: PetRooms, Boardings
+-- ---------------------------------------------------------------------------
+IF OBJECT_ID(N'dbo.PetRooms', N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.PetRooms (
+        Id             INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_PetRooms PRIMARY KEY,
+        Code           NVARCHAR(20)      NOT NULL,
+        Name           NVARCHAR(100)     NOT NULL,
+        RoomType       NVARCHAR(20)      NOT NULL,   -- Chó nhỏ | Chó lớn | Mèo
+        PricePerNight  DECIMAL(18,0)     NOT NULL,
+        Description    NVARCHAR(500)     NULL,
+        ImageUrl       NVARCHAR(500)     NULL,
+        Status         NVARCHAR(20)      NOT NULL CONSTRAINT DF_PetRooms_Status DEFAULT (N'Available'), -- Available | Maintenance
+        IsActive       BIT               NOT NULL CONSTRAINT DF_PetRooms_IsActive DEFAULT (1),
+        CreatedAt      DATETIME2         NOT NULL CONSTRAINT DF_PetRooms_CreatedAt DEFAULT (GETUTCDATE())
+    );
+END
+GO
+
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_PetRooms_Code' AND object_id = OBJECT_ID(N'dbo.PetRooms'))
+BEGIN
+    CREATE UNIQUE INDEX IX_PetRooms_Code ON dbo.PetRooms(Code);
+END
+GO
+
+IF OBJECT_ID(N'dbo.Boardings', N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.Boardings (
+        Id                INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_Boardings PRIMARY KEY,
+        BoardingCode      NVARCHAR(20)      NOT NULL,
+        CustomerId        INT               NOT NULL CONSTRAINT FK_Boardings_Users_CustomerId REFERENCES dbo.Users(Id),
+        PetId             INT               NOT NULL CONSTRAINT FK_Boardings_Pets_PetId REFERENCES dbo.Pets(Id),
+        RoomId            INT               NOT NULL CONSTRAINT FK_Boardings_PetRooms_RoomId REFERENCES dbo.PetRooms(Id),
+        CheckInDate       DATE              NOT NULL,
+        CheckOutDate      DATE              NOT NULL,
+        Nights            INT               NOT NULL,
+        PricePerNight     DECIMAL(18,0)     NOT NULL,
+        TotalPrice        DECIMAL(18,0)     NOT NULL,
+        Status            NVARCHAR(20)      NOT NULL CONSTRAINT DF_Boardings_Status DEFAULT (N'Pending'), -- Pending | Confirmed | CheckedIn | CheckedOut | Cancelled
+        CustomerNotes     NVARCHAR(500)     NULL,
+        StaffNotes        NVARCHAR(500)     NULL,
+        ActualCheckInAt   DATETIME2         NULL,
+        ActualCheckOutAt  DATETIME2         NULL,
+        CreatedAt         DATETIME2         NOT NULL CONSTRAINT DF_Boardings_CreatedAt DEFAULT (GETUTCDATE()),
+        UpdatedAt         DATETIME2         NOT NULL CONSTRAINT DF_Boardings_UpdatedAt DEFAULT (GETUTCDATE()),
+        CONSTRAINT CK_Boardings_Dates CHECK (CheckOutDate > CheckInDate)
+    );
+END
+GO
+
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_Boardings_BoardingCode' AND object_id = OBJECT_ID(N'dbo.Boardings'))
+BEGIN
+    CREATE UNIQUE INDEX IX_Boardings_BoardingCode ON dbo.Boardings(BoardingCode);
+    CREATE INDEX IX_Boardings_RoomId_CheckInDate_CheckOutDate ON dbo.Boardings(RoomId, CheckInDate, CheckOutDate);
+    CREATE INDEX IX_Boardings_CustomerId ON dbo.Boardings(CustomerId);
+    CREATE INDEX IX_Boardings_PetId ON dbo.Boardings(PetId);
+END
+GO
+
 -- ============================================================================
 -- 2. SEED DATA (Idempotent)
 -- ============================================================================
@@ -376,6 +436,35 @@ BEGIN
     (4, 4, 5, 6,  4, N'Phòng khám sạch sẽ, bác sĩ Hùng làm răng nhanh và cẩn thận, hết hẳn mùi hôi miệng.',   DATEADD(DAY, -2, @NowRev)),
     (5, 5, 6, 3,  5, N'Nhân viên rất hiểu tâm lý mèo, bé Nắng vốn nhát nhưng vẫn hợp tác suốt buổi.',        DATEADD(DAY, -1, @NowRev));
     SET IDENTITY_INSERT dbo.Reviews OFF;
+END
+GO
+
+IF NOT EXISTS (SELECT 1 FROM dbo.PetRooms)
+BEGIN
+    INSERT INTO dbo.PetRooms (Code, Name, RoomType, PricePerNight, Description, ImageUrl, Status) VALUES
+    (N'S01', N'Phòng Chó nhỏ Tiêu chuẩn 01', N'Chó nhỏ', 150000, N'Chuồng 80x60cm, đệm êm, camera theo dõi 24/7.',              N'/images/service-hotel.jpg', N'Available'),
+    (N'S02', N'Phòng Chó nhỏ Tiêu chuẩn 02', N'Chó nhỏ', 150000, N'Chuồng 80x60cm, đệm êm, camera theo dõi 24/7.',              N'/images/service-hotel.jpg', N'Available'),
+    (N'S03', N'Phòng Chó nhỏ VIP',           N'Chó nhỏ', 220000, N'Phòng riêng có điều hòa, dắt đi dạo 2 lần/ngày.',            N'/images/service-hotel.jpg', N'Available'),
+    (N'L01', N'Phòng Chó lớn Tiêu chuẩn',    N'Chó lớn', 250000, N'Phòng 2x1.5m cho chó trên 10kg, sân chơi riêng.',            N'/images/service-hotel.jpg', N'Available'),
+    (N'L02', N'Phòng Chó lớn VIP',           N'Chó lớn', 350000, N'Phòng rộng có điều hòa, tắm sấy khi trả phòng.',             N'/images/service-hotel.jpg', N'Available'),
+    (N'C01', N'Phòng Mèo Tiêu chuẩn 01',     N'Mèo',     120000, N'Cat condo 3 tầng, khay cát riêng, khu yên tĩnh tách biệt chó.', N'/images/pet-cat.jpg',    N'Available'),
+    (N'C02', N'Phòng Mèo Tiêu chuẩn 02',     N'Mèo',     120000, N'Cat condo 3 tầng, khay cát riêng, khu yên tĩnh tách biệt chó.', N'/images/pet-cat.jpg',    N'Available'),
+    (N'C03', N'Phòng Mèo VIP',               N'Mèo',     180000, N'Phòng kính riêng, cây cào móng, đồ chơi tương tác.',          N'/images/pet-cat.jpg',       N'Maintenance');
+END
+GO
+
+DECLARE @TodayBd DATE = CAST(GETDATE() AS DATE);
+DECLARE @NowBd DATETIME2 = GETUTCDATE();
+IF NOT EXISTS (SELECT 1 FROM dbo.Boardings)
+BEGIN
+    DECLARE @L01 INT = (SELECT Id FROM dbo.PetRooms WHERE Code = N'L01');
+    DECLARE @L02 INT = (SELECT Id FROM dbo.PetRooms WHERE Code = N'L02');
+    DECLARE @C01 INT = (SELECT Id FROM dbo.PetRooms WHERE Code = N'C01');
+
+    INSERT INTO dbo.Boardings (BoardingCode, CustomerId, PetId, RoomId, CheckInDate, CheckOutDate, Nights, PricePerNight, TotalPrice, Status, ActualCheckInAt, ActualCheckOutAt, CreatedAt, UpdatedAt) VALUES
+    (N'BD-' + CONVERT(NVARCHAR(8), DATEADD(DAY, -6, @TodayBd), 112) + N'-001', 5, 1, @L01, DATEADD(DAY, -6, @TodayBd), DATEADD(DAY, -3, @TodayBd), 3, 250000, 750000, N'CheckedOut', DATEADD(DAY, -6, @NowBd), DATEADD(DAY, -3, @NowBd), DATEADD(DAY, -10, @NowBd), @NowBd),
+    (N'BD-' + CONVERT(NVARCHAR(8), DATEADD(DAY, -1, @TodayBd), 112) + N'-001', 5, 2, @C01, DATEADD(DAY, -1, @TodayBd), DATEADD(DAY,  2, @TodayBd), 3, 120000, 360000, N'CheckedIn',  DATEADD(DAY, -1, @NowBd), NULL,                     DATEADD(DAY, -5, @NowBd),  @NowBd),
+    (N'BD-' + CONVERT(NVARCHAR(8), DATEADD(DAY,  5, @TodayBd), 112) + N'-001', 5, 1, @L02, DATEADD(DAY,  5, @TodayBd), DATEADD(DAY,  7, @TodayBd), 2, 350000, 700000, N'Pending',    NULL,                     NULL,                     DATEADD(DAY, -1, @NowBd),  @NowBd);
 END
 GO
 

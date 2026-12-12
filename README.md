@@ -120,6 +120,7 @@ Xem đặc tả đầy đủ tại [`docs/API_SPEC.md`](docs/API_SPEC.md).
 | **HealthRecords** | `GET /api/health-records` (`petId`, `recordType`, `upcomingOnly`), `POST/PUT/DELETE` | `[Authorize]` / `Staff,Admin` |
 | **Reviews** | `GET /api/reviews`, `POST/DELETE /api/reviews` | Công khai / `[Authorize]` |
 | **Users** | `GET /api/users/staff`, `GET /api/users`, `PATCH /api/users/{id}/role` | Công khai (`staff`) / `Admin` |
+| **Pet Hotel** | `GET /api/pet-rooms`, `GET /api/pet-rooms/available`, `POST/PUT/DELETE /api/pet-rooms`, `GET/POST /api/boardings`, `PATCH /api/boardings/{id}/status` | Công khai (xem phòng) / `[Authorize]` / `Admin` (quản lý phòng) |
 | **Dashboard** | `GET /api/dashboard/summary` | `Admin,Staff` |
 | **Machine Learning** | `POST /api/ml/chat`, `POST /api/ml/recommend-services`, `POST /api/ml/predict-sentiment`, `GET /api/ml/status`, `POST /api/ml/retrain` | Công khai (`chat`, `recommend`, `sentiment`) / `Admin,Staff` (`status`, `retrain`) |
 
@@ -136,12 +137,14 @@ Xem đặc tả đầy đủ tại [`docs/API_SPEC.md`](docs/API_SPEC.md).
   - Bước 3: Chọn ngày & khung giờ trống theo thời gian thực (`GET /api/appointments/available-slots`), ghi chú và nhận mã `BookingCode`.
 - **Theo dõi Lịch hẹn (`/Bookings`)**: Lọc theo trạng thái (`Chờ xác nhận`, `Đã xác nhận`, `Đang thực hiện`, `Hoàn thành`, `Đã hủy`), đổi lịch hẹn, hủy lịch, và gửi đánh giá sao cho lịch hẹn đã hoàn thành.
 - **Hồ sơ Thú cưng (`/Pets`, `/Pets/Details/{id}`)**: Quản lý danh sách thú cưng (Thêm/Sửa/Xóa), xem gợi ý chăm sóc AI (ML.NET) riêng cho từng bé, sổ sức khỏe timeline và lịch hẹn gần đây.
+- **Khách sạn Thú cưng (`/Hotel`, `/Hotel/MyStays`)**: Tìm phòng trống theo khoảng ngày và thú cưng (lọc theo loài/cân nặng), đặt phòng tính tiền theo đêm, theo dõi và hủy lượt lưu trú.
 - **ChatBox Trợ lý AI nổi (Mọi trang)**: Widget góc phải dưới màn hình tư vấn giá, dịch vụ, triệu chứng, bác sĩ và khung giờ trống theo thời gian thực qua `POST /api/ml/chat`.
 - **Quản trị (`/Admin/*`)**:
   - `/Admin/Dashboard`: 6 KPI tổng quan, biểu đồ SVG doanh thu 7 ngày, phân bổ trạng thái lịch hẹn, top dịch vụ, nhắc lịch tiêm phòng.
   - `/Admin/Appointments`: Lọc, tìm kiếm, chuyển trạng thái quy trình (`Xác nhận` → `Bắt đầu` → `Hoàn thành` / `Hủy`), phân công chuyên viên, thêm nhanh hồ sơ y tế.
   - `/Admin/Services`: CRUD đầy đủ cho Danh mục & Dịch vụ (dành cho `Admin`).
   - `/Admin/HealthRecords`: Tra cứu & CRUD hồ sơ sức khỏe, lọc lịch nhắc sắp tới.
+  - `/Admin/Boardings`, `/Admin/Rooms`: Xác nhận, check-in, check-out lượt lưu trú; CRUD phòng lưu trú (thêm/sửa/xóa chỉ `Admin`).
   - `/Admin/AiInsights`: Giám sát 3 mô hình ML.NET, phân tích cảm xúc đánh giá, Retrain và thử nghiệm trực tiếp.
   - `/Admin/Users`: Quản lý người dùng, thay đổi vai trò và trạng thái hoạt động (chỉ `Admin`).
 

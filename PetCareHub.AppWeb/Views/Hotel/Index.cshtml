@@ -1,0 +1,125 @@
+@model HotelIndexViewModel
+@{
+    ViewData["Title"] = "Khách sạn thú cưng";
+    var minDate = DateOnly.FromDateTime(DateTime.Today).ToString("yyyy-MM-dd");
+    var selectedPet = Model.Pets.FirstOrDefault(p => p.Id == Model.PetId);
+    var canBook = Model.IsSearch && Model.IsLoggedIn && selectedPet is not null;
+}
+
+<div class="pch-container pch-section">
+    <div class="pch-section-header">
+        <div>
+            <h1 class="pch-section-title">Khách Sạn Thú Cưng</h1>
+            <p class="pch-section-sub">Gửi bé lưu trú theo đêm, chọn phòng phù hợp với loài và cân nặng</p>
+        </div>
+        @if (Model.IsLoggedIn)
+        {
+            <a href="/Hotel/MyStays" class="pch-btn pch-btn-outline">Lượt lưu trú của tôi</a>
+        }
+    </div>
+
+    <div class="pch-card" style="margin-bottom:22px;">
+        <form method="get" action="/Hotel" style="display:flex; flex-wrap:wrap; gap:12px; align-items:end;">
+            <div>
+                <label class="pch-label">Ngày nhận phòng</label>
+                <input type="date" name="checkIn" value="@Model.CheckIn.ToString("yyyy-MM-dd")" min="@minDate" class="pch-input" required />
+            </div>
+            <div>
+                <label class="pch-label">Ngày trả phòng</label>
+                <input type="date" name="checkOut" value="@Model.CheckOut.ToString("yyyy-MM-dd")" min="@minDate" class="pch-input" required />
+            </div>
+            @if (Model.IsLoggedIn)
+            {
+                <div>
+                    <label class="pch-label">Thú cưng</label>
+                    <select name="petId" class="pch-select">
+                        <option value="">-- Tất cả phòng --</option>
+                        @foreach (var p in Model.Pets)
+                        {
+                            <option value="@p.Id" selected="@(p.Id == Model.PetId)">@p.Name (@p.Species@(p.WeightKg.HasValue ? $", {p.WeightKg:0.#}kg" : ""))</option>
+                        }
+                    </select>
+                </div>
+            }
+            <button type="submit" class="pch-btn pch-btn-primary">Tìm phòng trống</button>
+            @if (Model.IsSearch)
+            {
+                <a href="/Hotel" class="pch-btn pch-btn-outline">Xem tất cả phòng</a>
+            }
+        </form>
+        @if (!Model.IsLoggedIn)
+        {
+            <p style="margin:12px 0 0; color:var(--pch-text-muted); font-size:0.9rem;">
+                <a href="/Account/Login?returnUrl=/Hotel">Đăng nhập</a> để chọn thú cưng và đặt phòng.
+            </p>
+        }
+        else if (Model.IsSearch && selectedPet is null)
+        {
+            <p style="margin:12px 0 0; color:var(--pch-text-muted); font-size:0.9rem;">Chọn thú cưng để lọc phòng phù hợp và đặt phòng.</p>
+        }
+    </div>
+
+    @if (Model.IsSearch)
+    {
+        <h3 style="margin:0 0 14px;">
+            @Model.Rooms.Count phòng trống từ @Model.CheckIn.ToString("dd/MM/yyyy") đến @Model.CheckOut.ToString("dd/MM/yyyy") (@Model.Nights đêm)
+            @if (selectedPet is not null) { <span>cho bé @selectedPet.Name</span> }
+        </h3>
+    }
+
+    @if (!Model.Rooms.Any())
+    {
+        <div class="pch-card" style="text-align:center; padding:42px;">
+            <h3 style="margin-top:0;">Không còn phòng phù hợp</h3>
+            <p style="color:var(--pch-text-muted);">Thử đổi ngày lưu trú hoặc chọn thú cưng khác.</p>
+        </div>
+    }
+    else
+    {
+        <div class="pch-grid-3">
+            @foreach (var room in Model.Rooms)
+            {
+                <div class="pch-card pch-card-hover" style="display:flex; flex-direction:column; gap:10px;">
+                    <img src="@(room.ImageUrl ?? "/images/service-hotel.jpg")" alt="@room.Name" class="pch-service-img" />
+                    <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+                        <strong>@room.Name</strong>
+                        <span class="pch-badge pch-badge-info">@room.RoomType</span>
+                    </div>
+                    <div style="font-size:0.86rem; color:var(--pch-text-muted);">Mã phòng: @room.Code</div>
+                    @if (!string.IsNullOrWhiteSpace(room.Description))
+                    {
+                        <div style="font-size:0.9rem;">@room.Description</div>
+                    }
+                    @if (!Model.IsSearch && room.Status == "Maintenance")
+                    {
+                        <span class="pch-badge pch-badge-warning" style="align-self:flex-start;">Đang bảo trì</span>
+                    }
+                    <div style="display:flex; justify-content:space-between; align-items:end; margin-top:auto;">
+                        <div>
+                            <div class="pch-price">@UiHelpers.FormatVnd(room.PricePerNight)</div>
+                            <small style="color:var(--pch-text-muted);">/ đêm</small>
+                        </div>
+                        @if (Model.IsSearch)
+                        {
+                            <div style="text-align:right;">
+                                <small style="color:var(--pch-text-muted);">Tạm tính @Model.Nights đêm</small>
+                                <div style="font-weight:800;">@UiHelpers.FormatVnd(room.PricePerNight * Model.Nights)</div>
+                            </div>
+                        }
+                    </div>
+                    @if (canBook)
+                    {
+                        <form method="post" action="/Hotel/Book" onsubmit="return confirm('Đặt phòng @room.Code cho bé @selectedPet!.Name?');">
+                            <input type="hidden" name="petId" value="@selectedPet!.Id" />
+                            <input type="hidden" name="roomId" value="@room.Id" />
+                            <input type="hidden" name="checkInDate" value="@Model.CheckIn.ToString("yyyy-MM-dd")" />
+                            <input type="hidden" name="checkOutDate" value="@Model.CheckOut.ToString("yyyy-MM-dd")" />
+                            <textarea name="customerNotes" class="pch-textarea" rows="2" placeholder="Ghi chú: chế độ ăn, thuốc đang dùng..." style="margin-bottom:8px;"></textarea>
+                            <button type="submit" class="pch-btn pch-btn-primary" style="width:100%;">Đặt phòng này</button>
+                        </form>
+                    }
+                </div>
+            }
+        </div>
+    }
+</div>

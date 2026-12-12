@@ -14,7 +14,7 @@ public class ApiResult<T>
     public string? ErrorMessage { get; set; }
 }
 
-public class PetCareApiClient
+public partial class PetCareApiClient
 {
     public const string SessionTokenKey = "PCH_JWT_TOKEN";
     public const string SessionUserKey = "PCH_USER_JSON";

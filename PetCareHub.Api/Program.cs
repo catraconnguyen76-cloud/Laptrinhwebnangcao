@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.OpenApi;
 using PetCareHub.Api.Auth;
 using PetCareHub.Api.Data;
+using PetCareHub.Api.Repositories;
 using PetCareHub.Api.Services;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -21,6 +22,11 @@ builder.Services.Configure<JwtSettings>(
     builder.Configuration.GetSection(JwtSettings.SectionName));
 builder.Services.AddSingleton<JwtTokenService>();
 builder.Services.AddSingleton<PetCareMlService>();
+
+// Module Khách sạn thú cưng: Controller -> Service -> Repository
+builder.Services.AddScoped<IPetRoomRepository, PetRoomRepository>();
+builder.Services.AddScoped<IBoardingRepository, BoardingRepository>();
+builder.Services.AddScoped<IBoardingService, BoardingService>();
 
 builder.Services.AddAuthentication(JwtAuthenticationHandler.SchemeName)
     .AddScheme<AuthenticationSchemeOptions, JwtAuthenticationHandler>(
@@ -70,6 +76,7 @@ using (var scope = app.Services.CreateScope())
 {
     var db = scope.ServiceProvider.GetRequiredService<PetCareDbContext>();
     await DbInitializer.InitializeAsync(db);
+    await HotelSchemaInitializer.InitializeAsync(db);
 }
 
 app.Services.GetRequiredService<PetCareMlService>().EnsureInitialized();
