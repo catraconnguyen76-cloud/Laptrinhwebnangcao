@@ -20,8 +20,10 @@ public class HomeController : Controller
         var featuredTask = _api.GetServicesAsync(featured: true, page: 1, pageSize: 6);
         var staffTask = _api.GetStaffAsync();
         var reviewTask = _api.GetReviewsAsync();
+        var roomsTask = _api.GetPetRoomsAsync();
+        var allServicesTask = _api.GetServicesAsync(page: 1, pageSize: 100);
 
-        await Task.WhenAll(healthTask, catTask, featuredTask, staffTask, reviewTask);
+        await Task.WhenAll(healthTask, catTask, featuredTask, staffTask, reviewTask, roomsTask, allServicesTask);
 
         var categories = catTask.Result.Data ?? new List<CategoryDto>();
         var totalFromCategories = categories.Sum(c => c.ServiceCount);
@@ -34,6 +36,8 @@ public class HomeController : Controller
             TotalServicesCount = totalFromCategories > 0 ? totalFromCategories : (featuredTask.Result.Data?.TotalCount ?? 0),
             StaffMembers = staffTask.Result.Data ?? new List<StaffSummaryDto>(),
             Reviews = (reviewTask.Result.Data ?? new List<ReviewDto>()).Take(6).ToList(),
+            Rooms = roomsTask.Result.Data ?? new List<PetRoomDto>(),
+            AllServices = allServicesTask.Result.Data?.Items ?? new List<ServiceDto>(),
             ApiBaseUrl = _api.ApiBaseUrl
         };
 

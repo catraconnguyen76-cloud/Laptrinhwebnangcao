@@ -251,18 +251,6 @@ public class AdminController : Controller
         return RedirectToAction(nameof(HealthRecords));
     }
 
-    [HttpPost]
-    public async Task<IActionResult> DeleteHealthRecord(int id)
-    {
-        if (EnsureStaffOrAdmin() is { } redirect) return redirect;
-
-        var res = await _api.DeleteHealthRecordAsync(id);
-        if (!res.Success) TempData["Error"] = res.ErrorMessage ?? "Không thể xóa hồ sơ.";
-        else TempData["Success"] = "Đã xóa hồ sơ sức khỏe.";
-
-        return RedirectToAction(nameof(HealthRecords));
-    }
-
     public async Task<IActionResult> Users(string? role, string? search)
     {
         if (EnsureStaffOrAdmin(adminOnly: true) is { } redirect) return redirect;

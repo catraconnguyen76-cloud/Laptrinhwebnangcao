@@ -334,9 +334,6 @@ public partial class PetCareApiClient
     public Task<ApiResult<HealthRecordDto>> UpdateHealthRecordAsync(int id, UpdateHealthRecordRequest req) =>
         SendAsync<HealthRecordDto>(HttpMethod.Put, $"/api/health-records/{id}", req);
 
-    public Task<ApiResult<bool>> DeleteHealthRecordAsync(int id) =>
-        SendAsync<bool>(HttpMethod.Delete, $"/api/health-records/{id}");
-
     // Reviews
     public Task<ApiResult<List<ReviewDto>>> GetReviewsAsync(int? serviceId = null)
     {

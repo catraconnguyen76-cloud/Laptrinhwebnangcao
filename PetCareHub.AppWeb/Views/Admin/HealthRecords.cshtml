@@ -114,10 +114,6 @@
                                                 onclick="openEditHealthRecord(@hr.Id, @hr.PetId, '@hr.RecordType', '@Html.Raw(System.Text.Encodings.Web.JavaScriptEncoder.Default.Encode(hr.Title))', '@Html.Raw(System.Text.Encodings.Web.JavaScriptEncoder.Default.Encode(hr.Diagnosis ?? ""))', '@Html.Raw(System.Text.Encodings.Web.JavaScriptEncoder.Default.Encode(hr.Treatment ?? ""))', '@(hr.WeightKg?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "")', '@(hr.NextDueDate?.ToString("yyyy-MM-dd") ?? "")')">
                                             Sửa
                                         </button>
-                                        <form method="post" action="/Admin/DeleteHealthRecord" onsubmit="return confirm('Xóa hồ sơ sức khỏe này?');">
-                                            <input type="hidden" name="id" value="@hr.Id" />
-                                            <button type="submit" class="pch-btn pch-btn-danger pch-btn-sm">Xóa</button>
-                                        </form>
                                     </div>
                                 </td>
                             </tr>

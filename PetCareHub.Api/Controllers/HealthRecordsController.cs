@@ -189,19 +189,4 @@ public class HealthRecordsController : ApiControllerBase
         await _db.SaveChangesAsync(cancellationToken);
         return Ok(DtoMapper.ToHealthRecordDto(record));
     }
-
-    [HttpDelete("{id:int}")]
-    [Authorize(Roles = "Staff,Admin")]
-    public async Task<IActionResult> Delete(int id, CancellationToken cancellationToken)
-    {
-        var record = await _db.HealthRecords.FirstOrDefaultAsync(h => h.Id == id, cancellationToken);
-        if (record is null)
-        {
-            return ErrorMessage(StatusCodes.Status404NotFound, "Không tìm thấy hồ sơ sức khỏe.");
-        }
-
-        _db.HealthRecords.Remove(record);
-        await _db.SaveChangesAsync(cancellationToken);
-        return NoContent();
-    }
 }

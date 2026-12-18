@@ -1,163 +1,322 @@
 @model HomeViewModel
 @{
     ViewData["Title"] = "Trang chủ";
+
+    string CategoryImage(string slug) => slug switch
+    {
+        var s when s.Contains("grooming") => "/images/service-grooming.jpg",
+        var s when s.Contains("kham") || s.Contains("thu-y") => "/images/service-vet.jpg",
+        var s when s.Contains("tiem") => "/images/service-vaccine.jpg",
+        var s when s.Contains("khach-san") => "/images/service-hotel.jpg",
+        _ => "/images/service-spa.jpg"
+    };
+
+    // Icon nét mảnh theo nhóm dịch vụ
+    string CategoryIcon(string slug) => slug switch
+    {
+        var s when s.Contains("grooming") => "<circle cx='6' cy='6' r='3'/><circle cx='6' cy='18' r='3'/><path d='M20 4 8.1 15.9M14.5 14.5 20 20M8.1 8.1 12 12'/>",
+        var s when s.Contains("kham") || s.Contains("thu-y") => "<path d='M4.8 2.3A.3.3 0 1 0 5 2H4a2 2 0 0 0-2 2v5a6 6 0 0 0 12 0V4a2 2 0 0 0-2-2h-1a.2.2 0 1 0 .3.3'/><path d='M8 15v1a6 6 0 0 0 12 0v-4'/><circle cx='20' cy='10' r='2'/>",
+        var s when s.Contains("tiem") => "<path d='m18 2 4 4M17 7l3-3M19 9 8.7 19.3a2.4 2.4 0 0 1-3.4 0l-.6-.6a2.4 2.4 0 0 1 0-3.4L15 5M9 11l4 4M5 19l-3 3M14 4l6 6'/>",
+        var s when s.Contains("khach-san") => "<path d='M3 10 12 3l9 7v10a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z'/>",
+        _ => "<path d='M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M6 18l2.5-2.5M15.5 8.5 18 6'/>"
+    };
+
+    string CategoryLink(CategoryDto c) => c.Slug.Contains("khach-san") ? "/Hotel" : $"/Services?categoryId={c.Id}";
+
+    var avgRating = Model.Reviews.Any() ? Model.Reviews.Average(r => r.Rating) : 0;
+    var activeRooms = Model.Rooms.Where(r => r.IsActive).ToList();
+
+    var roomTypes = new[]
+    {
+        ("Chó nhỏ", "Dưới 10kg", "/images/pet-corgi.jpg"),
+        ("Chó lớn", "Từ 10kg trở lên", "/images/pet-golden.jpg"),
+        ("Mèo", "Mọi giống mèo", "/images/pet-ragdoll.jpg")
+    };
+    decimal? MinPrice(string type) => activeRooms.Where(r => r.RoomType == type).Select(r => (decimal?)r.PricePerNight).Min();
+
+    // Dải ảnh hero: nhóm đầu tiên nằm giữa, các nhóm sau xếp dần ra hai bên
+    var fanCats = Model.Categories.Take(5).ToList();
+    var fanSlots = new[] { (3, "f3"), (1, "f1"), (0, "f0"), (2, "f2"), (4, "f4") }.Where(x => x.Item1 < fanCats.Count).ToList();
 }
 
-<section class="pch-hero">
-    <div class="pch-container pch-hero-grid">
-        <div>
-            <span class="pch-badge pch-badge-secondary">
-                @(Model.ApiHealthy ? "Hệ thống đặt lịch trực tuyến 24/7" : "Phòng khám & Spa Thú cưng")
-            </span>
-            <h1 class="pch-hero-title">
-                Chăm sóc thú cưng tận tâm từ <span style="color: var(--pch-primary);">từng nhịp đập</span> yêu thương
-            </h1>
-            <p class="pch-hero-subtitle">
-                Đặt lịch Tắm &amp; Grooming, Khám Thú y, Tiêm phòng, Khách sạn &amp; Spa chỉ trong 30 giây. Theo dõi hồ sơ sức khỏe và lịch nhắc tiêm định kỳ mọi lúc.
-            </p>
-            <div style="display:flex; flex-wrap:wrap; gap:12px;">
-                <a href="/Bookings/Create" class="pch-btn pch-btn-primary pch-btn-lg">Đặt lịch ngay</a>
-                <a href="/Services" class="pch-btn pch-btn-outline pch-btn-lg">Khám phá dịch vụ</a>
-            </div>
-
-            <div class="pch-hero-stats">
-                <div class="pch-stat-box">
-                    <div class="pch-stat-value">@Model.TotalServicesCount+</div>
-                    <div class="pch-stat-label">Dịch vụ chuẩn y khoa</div>
-                </div>
-                <div class="pch-stat-box">
-                    <div class="pch-stat-value">@Model.StaffMembers.Count+</div>
-                    <div class="pch-stat-label">Bác sĩ &amp; Chuyên viên</div>
-                </div>
-                <div class="pch-stat-box">
-                    <div class="pch-stat-value">4.9 ★</div>
-                    <div class="pch-stat-label">Hài lòng khách hàng</div>
-                </div>
-            </div>
-        </div>
-        <div>
-            <img src="~/images/hero-pets.jpg" alt="PetCare Hub - Chăm sóc thú cưng toàn diện" class="pch-hero-img" />
-        </div>
-    </div>
-</section>
-
-<section class="pch-section" style="background: var(--pch-surface-muted); border-top: 1px solid var(--pch-border); border-bottom: 1px solid var(--pch-border);">
+<!-- HERO -->
+<section class="pch-h-hero">
     <div class="pch-container">
-        <div class="pch-section-header">
-            <div>
-                <h2 class="pch-section-title">5 Nhóm Dịch Vụ Nổi Bật</h2>
-                <p class="pch-section-sub">Quy trình chăm sóc khoa học, an toàn cho cả chó và mèo mọi lứa tuổi</p>
-            </div>
-            <a href="/Services" class="pch-btn pch-btn-outline">Xem tất cả dịch vụ</a>
+        <span class="pch-h-eyebrow"><i></i> Tận tâm với từng bé</span>
+        <h1 class="pch-h-title">Chăm sóc chu đáo<br />cho bé <em>khỏe</em>, bé <em>vui</em></h1>
+        <p class="pch-h-lead">Tắm grooming, khám thú y, tiêm phòng, spa và khách sạn cho chó mèo. Đặt lịch online, chọn giờ trống, theo dõi sổ sức khỏe của bé ngay trên web.</p>
+        <div class="pch-h-actions">
+            <a href="/Bookings/Create" class="pch-btn pch-btn-ink pch-btn-arrow">Đặt lịch ngay <span class="pch-dot">→</span></a>
+            <a href="/Services" class="pch-btn pch-btn-outline pch-btn-arrow">Xem dịch vụ <span class="pch-dot">→</span></a>
         </div>
 
-        <div class="pch-grid-5">
-            @foreach (var cat in Model.Categories)
+        <div class="pch-h-fan">
+            @foreach (var (index, cls) in fanSlots)
             {
-                var catImg = cat.Slug switch
-                {
-                    var s when s.Contains("grooming") => "/images/service-grooming.jpg",
-                    var s when s.Contains("kham") || s.Contains("thu-y") => "/images/service-vet.jpg",
-                    var s when s.Contains("tiem") => "/images/service-vaccine.jpg",
-                    var s when s.Contains("khach-san") => "/images/service-hotel.jpg",
-                    _ => "/images/service-spa.jpg"
-                };
-                <a href="/Services?categoryId=@cat.Id" class="pch-card pch-card-hover" style="display:flex; flex-direction:column; gap:10px; padding:18px;">
-                    <img src="@catImg" alt="@cat.Name" class="pch-cat-img" />
-                    <div style="font-weight:800; font-size:1rem;">@cat.Name</div>
-                    <div style="font-size:0.84rem; color:var(--pch-text-muted); flex:1;">@cat.Description</div>
-                    <span class="pch-badge pch-badge-primary" style="width:fit-content;">@cat.ServiceCount dịch vụ</span>
+                var cat = fanCats[index];
+                <a href="@CategoryLink(cat)" class="@cls">
+                    <img src="@CategoryImage(cat.Slug)" alt="@cat.Name" />
+                    <span>@cat.Name</span>
                 </a>
             }
         </div>
     </div>
 </section>
 
-<section class="pch-section">
+<!-- GIỚI THIỆU + SỐ LIỆU -->
+<section class="pch-h-about">
     <div class="pch-container">
-        <div class="pch-section-header">
+        <div class="pch-h-about-top">
+            <div><span class="pch-h-eyebrow"><i></i> Về chúng tôi</span></div>
             <div>
-                <h2 class="pch-section-title">Dịch Vụ Được Yêu Thích Nhất</h2>
-                <p class="pch-section-sub">Minh bạch chi phí, thời lượng rõ ràng, chọn khung giờ thực tế</p>
+                <p class="pch-h-about-text">Ở PetCare Hub, mỗi bé được chăm như người trong nhà. Từ lần tắm đầu tiên, mũi tiêm phòng đến những đêm gửi lại khi bạn đi xa, bác sĩ và chuyên viên của tiệm luôn theo sát để bé thấy an toàn và thoải mái.</p>
+                <a href="/Services" class="pch-btn pch-btn-ink pch-btn-arrow pch-btn-sm">Tìm hiểu thêm <span class="pch-dot">→</span></a>
             </div>
-            <a href="/Bookings/Create" class="pch-btn pch-btn-primary">Đặt lịch đa dịch vụ</a>
         </div>
+        <div class="pch-h-stats">
+            <div class="pch-h-stat">
+                <b>@Model.TotalServicesCount</b>
+                <strong>Dịch vụ</strong>
+                <span>Chia theo @Model.Categories.Count nhóm, giá niêm yết rõ ràng.</span>
+            </div>
+            <div class="pch-h-stat">
+                <b>@Model.StaffMembers.Count</b>
+                <strong>Bác sĩ, chuyên viên</strong>
+                <span>Chọn đích danh người quen khi đặt lịch.</span>
+            </div>
+            <div class="pch-h-stat">
+                <b>@activeRooms.Count</b>
+                <strong>Phòng lưu trú</strong>
+                <span>Phân theo loài và cân nặng của bé.</span>
+            </div>
+            <div class="pch-h-stat">
+                <b>@(avgRating > 0 ? avgRating.ToString("0.0") + "★" : "Mới")</b>
+                <strong>Điểm hài lòng</strong>
+                <span>Tính từ đánh giá của lịch hẹn đã hoàn thành.</span>
+            </div>
+        </div>
+    </div>
+</section>
 
-        <div class="pch-grid-3">
-            @foreach (var svc in Model.FeaturedServices)
+<!-- ẢNH LỚN -->
+<div class="pch-h-banner">
+    <img src="~/images/hero-pets.jpg" alt="Thú cưng tại PetCare Hub" />
+    <div class="pch-h-banner-card">
+        <span class="pch-h-ico">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg>
+        </span>
+        <span>
+            <span class="pch-h-live">Đang mở cửa</span>
+            <b>08:00 - 18:00 mỗi ngày</b>
+            <small>Khách sạn nhận và trả bé trong giờ mở cửa.</small>
+        </span>
+    </div>
+</div>
+
+<!-- DỊCH VỤ THEO NHÓM -->
+<section class="pch-h-section">
+    <div class="pch-container">
+        <div class="pch-h-head">
+            <div>
+                <span class="pch-h-eyebrow"><i></i> Dịch vụ</span>
+                <h2 class="pch-h-h2">Bé cần gì, tiệm có đó</h2>
+            </div>
+            <a href="/Services" class="pch-btn pch-btn-ink pch-btn-sm">Xem tất cả dịch vụ</a>
+        </div>
+        <div class="pch-h-cats">
+            @foreach (var cat in Model.Categories)
             {
-                <div class="pch-card pch-card-hover" style="display:flex; flex-direction:column;">
-                    <img src="@(string.IsNullOrWhiteSpace(svc.ImageUrl) ? "/images/service-grooming.jpg" : svc.ImageUrl)" alt="@svc.Name" class="pch-service-img" />
-                    <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px;">
-                        <span class="pch-badge pch-badge-secondary">@svc.CategoryName</span>
-                        <span class="pch-badge pch-badge-muted">@UiHelpers.PetTypeLabel(svc.PetTypeTarget)</span>
-                    </div>
-                    <h3 style="margin:0 0 8px; font-size:1.1rem; font-weight:800;">
-                        <a href="/Services/Details/@svc.Id">@svc.Name</a>
-                    </h3>
-                    <p style="margin:0 0 14px; font-size:0.9rem; color:var(--pch-text-muted); flex:1;">@svc.Description</p>
-                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
-                        <span class="pch-price">@UiHelpers.FormatVnd(svc.Price)</span>
-                        <span style="font-size:0.86rem; color:var(--pch-text-muted);">@svc.DurationMinutes phút • ★ @svc.AverageRating.ToString("0.0")</span>
-                    </div>
-                    <div style="display:flex; gap:8px;">
-                        <a href="/Services/Details/@svc.Id" class="pch-btn pch-btn-outline pch-btn-sm" style="flex:1;">Chi tiết</a>
-                        <a href="/Bookings/Create?serviceId=@svc.Id" class="pch-btn pch-btn-primary pch-btn-sm" style="flex:1;">Đặt lịch</a>
-                    </div>
+                var chips = Model.AllServices.Where(s => s.CategoryId == cat.Id).Take(5).ToList();
+                <div class="pch-h-cat">
+                    <span class="pch-h-ico">
+                        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">@Html.Raw(CategoryIcon(cat.Slug))</svg>
+                    </span>
+                    <h3>@cat.Name</h3>
+                    <p>@(string.IsNullOrWhiteSpace(cat.Description) ? $"{cat.ServiceCount} dịch vụ trong nhóm này." : cat.Description)</p>
+                    @if (cat.Slug.Contains("khach-san"))
+                    {
+                        <div class="pch-h-chips">
+                            @foreach (var rt in roomTypes)
+                            {
+                                <span>Phòng @rt.Item1.ToLower()</span>
+                            }
+                            <span>Đặt theo đêm</span>
+                        </div>
+                    }
+                    else if (chips.Any())
+                    {
+                        <div class="pch-h-chips">
+                            @foreach (var svc in chips)
+                            {
+                                <span>@svc.Name</span>
+                            }
+                        </div>
+                    }
+                    <a href="@CategoryLink(cat)" class="pch-btn pch-btn-ink pch-btn-arrow pch-btn-sm">Xem chi tiết <span class="pch-dot">→</span></a>
                 </div>
             }
         </div>
     </div>
 </section>
 
-<section class="pch-section" style="background: var(--pch-secondary-soft); border-top: 1px solid var(--pch-border);">
+<!-- 3 BƯỚC ĐẶT LỊCH -->
+<section class="pch-h-dark">
     <div class="pch-container">
-        <div class="pch-section-header">
-            <div>
-                <h2 class="pch-section-title">Đội Ngũ Bác Sĩ &amp; Chuyên Viên</h2>
-                <p class="pch-section-sub">Chủ động chọn bác sĩ hoặc chuyên viên quen thuộc khi đặt lịch</p>
+        <div style="text-align:center;">
+            <span class="pch-h-eyebrow"><i></i> Nhanh, gọn, rõ ràng</span>
+            <h2 class="pch-h-h2">Ba bước để bé được chăm</h2>
+        </div>
+        <div class="pch-h-steps">
+            <div class="pch-h-step">
+                <span class="pch-h-num">1</span>
+                <h3>Chọn dịch vụ</h3>
+                <p>Chọn một hoặc nhiều dịch vụ cho bé, hoặc để Trợ lý AI gợi ý theo tình trạng của bé.</p>
+                <img src="~/images/service-grooming.jpg" alt="Chọn dịch vụ" />
+            </div>
+            <div class="pch-h-step">
+                <span class="pch-h-num">2</span>
+                <h3>Chọn ngày và giờ</h3>
+                <p>Hệ thống chỉ hiện khung giờ còn trống, không lo trùng lịch với khách khác.</p>
+                <img src="~/images/service-vet.jpg" alt="Chọn ngày giờ" />
+            </div>
+            <div class="pch-h-step">
+                <span class="pch-h-num">3</span>
+                <h3>Mang bé tới tiệm</h3>
+                <p>Tiệm xác nhận lịch, bạn đưa bé tới đúng giờ. Xong việc có hóa đơn và sổ sức khỏe cập nhật.</p>
+                <img src="~/images/staff-groomer.jpg" alt="Mang bé tới tiệm" />
             </div>
         </div>
+    </div>
+</section>
 
-        <div class="pch-grid-3">
-            @foreach (var staff in Model.StaffMembers)
+<!-- KHÁCH SẠN -->
+<section class="pch-h-section">
+    <div class="pch-container">
+        <div class="pch-h-head">
+            <div>
+                <span class="pch-h-eyebrow"><i></i> Khách sạn thú cưng</span>
+                <h2 class="pch-h-h2">Đi xa yên tâm, bé ở lại có người lo</h2>
+                <p class="pch-h-sub">Phòng chia theo loài và cân nặng, đặt theo đêm, nhân viên xác nhận khi nhận và trả bé.</p>
+            </div>
+            <a href="/Hotel" class="pch-btn pch-btn-ink pch-btn-sm">Tìm phòng trống</a>
+        </div>
+        <div class="pch-h-rooms">
+            @foreach (var (type, hint, img) in roomTypes)
             {
-                <div class="pch-card" style="display:flex; gap:16px; align-items:center;">
-                    <img src="@(string.IsNullOrWhiteSpace(staff.AvatarUrl) ? "/images/staff-vet-1.jpg" : staff.AvatarUrl)" alt="@staff.FullName" class="pch-staff-avatar" />
-                    <div>
-                        <div style="font-weight:800; font-size:1.05rem;">@staff.FullName</div>
-                        <div style="font-size:0.88rem; color:var(--pch-secondary-dark); font-weight:600; margin:2px 0;">@staff.Specialization</div>
-                        <div style="font-size:0.84rem; color:var(--pch-text-muted);">@staff.Email</div>
-                    </div>
-                </div>
+                var price = MinPrice(type);
+                <a href="/Hotel" class="pch-h-room">
+                    <div class="pch-h-room-img"><img src="@img" alt="Phòng @type" /></div>
+                    <b>Phòng @type.ToLower()</b>
+                    <small>@hint</small>
+                    <div class="pch-h-price">@(price.HasValue ? "Từ " + UiHelpers.FormatVnd(price.Value) : "Liên hệ") <span>/ đêm</span></div>
+                </a>
             }
         </div>
     </div>
 </section>
 
+<!-- CÂU HỎI THƯỜNG GẶP -->
+<section class="pch-h-section" style="padding-top:0;">
+    <div class="pch-container pch-h-faq">
+        <div>
+            <span class="pch-h-eyebrow"><i></i> Hỏi đáp</span>
+            <h2 class="pch-h-h2">Những câu hay được hỏi</h2>
+            <p class="pch-h-sub" style="margin-bottom:20px;">Chưa thấy câu bạn cần? Hỏi Trợ lý AI ở góc phải màn hình.</p>
+            <a href="/Services" class="pch-btn pch-btn-outline pch-btn-arrow pch-btn-sm">Xem bảng giá <span class="pch-dot">→</span></a>
+        </div>
+        <div>
+            <details open>
+                <summary>Tiệm có tới nhà đón bé không?</summary>
+                <p>Hiện tại chưa. Bạn đặt lịch online để giữ khung giờ, sau đó mang bé tới tiệm đúng giờ đã chọn.</p>
+            </details>
+            <details>
+                <summary>Có cần đặt lịch trước không?</summary>
+                <p>Nên đặt trước để giữ khung giờ và người chăm bạn muốn. Một lần đặt có thể gộp nhiều dịch vụ cho cùng một bé.</p>
+            </details>
+            <details>
+                <summary>Đổi ý thì hủy lịch được không?</summary>
+                <p>Được. Lịch hẹn và đặt phòng khách sạn còn ở trạng thái chờ hoặc đã xác nhận thì bạn tự hủy trong trang lịch của mình.</p>
+            </details>
+            <details>
+                <summary>Bé nhà tôi nên ở phòng nào?</summary>
+                <p>Mèo ở phòng mèo. Chó dưới 10kg ở phòng chó nhỏ, từ 10kg trở lên ở phòng chó lớn. Hệ thống tự kiểm tra theo cân nặng trong hồ sơ của bé.</p>
+            </details>
+            <details>
+                <summary>Thanh toán thế nào?</summary>
+                <p>Khi dịch vụ hoàn thành hoặc bé trả phòng, hệ thống tự lập hóa đơn. Bạn xem hóa đơn trong tài khoản và thanh toán tại quầy.</p>
+            </details>
+        </div>
+    </div>
+</section>
+
+<!-- ĐÁNH GIÁ -->
 @if (Model.Reviews.Any())
 {
-    <section class="pch-section">
+    <section class="pch-h-section pch-h-reviews-wrap">
         <div class="pch-container">
-            <div class="pch-section-header">
-                <div>
-                    <h2 class="pch-section-title">Khách Hàng Nói Gì Về PetCare Hub</h2>
-                    <p class="pch-section-sub">Đánh giá thực tế từ các lịch hẹn đã hoàn thành</p>
-                </div>
+            <div style="text-align:center; margin-bottom:36px;">
+                <span class="pch-h-eyebrow"><i></i> Khách hàng nói gì</span>
+                <h2 class="pch-h-h2">Được các sen tin tưởng</h2>
             </div>
-            <div class="pch-grid-3">
-                @foreach (var rv in Model.Reviews)
+            <div class="pch-h-reviews">
+                @foreach (var rv in Model.Reviews.Take(3))
                 {
-                    <div class="pch-card">
-                        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
-                            <span style="font-weight:800;">@rv.CustomerName</span>
-                            <span style="color:#E59819; font-weight:700;">@string.Concat(Enumerable.Repeat("★", rv.Rating))</span>
+                    <div class="pch-h-review">
+                        <div class="pch-h-review-body">
+                            <div class="pch-h-quote">“</div>
+                            <div class="pch-h-stars">@string.Concat(Enumerable.Repeat("★", rv.Rating))</div>
+                            <p style="margin:10px 0 0;">@rv.Comment</p>
                         </div>
-                        <p style="margin:0 0 12px; color:var(--pch-text); font-size:0.93rem;">"@rv.Comment"</p>
-                        <span class="pch-badge pch-badge-muted">@rv.ServiceName</span>
+                        <div class="pch-h-review-foot">
+                            <span class="pch-h-avatar">@(string.IsNullOrWhiteSpace(rv.CustomerName) ? "?" : rv.CustomerName.Trim().Split(' ').Last()[..1])</span>
+                            <span>
+                                <b>@rv.CustomerName</b>
+                                <small>@rv.ServiceName</small>
+                            </span>
+                        </div>
                     </div>
                 }
             </div>
         </div>
     </section>
 }
+
+<!-- ĐỘI NGŨ -->
+@if (Model.StaffMembers.Any())
+{
+    <section class="pch-h-section">
+        <div class="pch-container">
+            <div class="pch-h-head">
+                <div>
+                    <span class="pch-h-eyebrow"><i></i> Đội ngũ</span>
+                    <h2 class="pch-h-h2">Những người chăm bé</h2>
+                </div>
+                <a href="/Bookings/Create" class="pch-btn pch-btn-ink pch-btn-sm">Đặt lịch với người quen</a>
+            </div>
+            <div class="pch-h-team">
+                @foreach (var staff in Model.StaffMembers)
+                {
+                    <div class="pch-h-member">
+                        <img src="@(string.IsNullOrWhiteSpace(staff.AvatarUrl) ? "/images/staff-vet-1.jpg" : staff.AvatarUrl)" alt="@staff.FullName" />
+                        <b>@staff.FullName</b>
+                        <span>@staff.Specialization</span>
+                    </div>
+                }
+            </div>
+        </div>
+    </section>
+}
+
+<!-- CTA CUỐI -->
+<section class="pch-h-cta">
+    <img class="c1" src="~/images/pet-golden.jpg" alt="" />
+    <img class="c2" src="~/images/pet-aln.jpg" alt="" />
+    <img class="c3" src="~/images/pet-corgi.jpg" alt="" />
+    <img class="c4" src="~/images/pet-munchkin.jpg" alt="" />
+    <h2>Sẵn sàng cho bé được chăm tốt nhất?</h2>
+    <p>Đặt lịch online chưa tới một phút, hoặc hỏi Trợ lý AI nếu chưa biết bé cần dịch vụ gì.</p>
+    <div class="pch-h-actions">
+        <a href="/Bookings/Create" class="pch-btn pch-btn-primary pch-btn-arrow">Đặt lịch chăm sóc <span class="pch-dot">→</span></a>
+        <a href="/Hotel" class="pch-btn pch-btn-ghost-light">Đặt phòng khách sạn</a>
+    </div>
+</section>

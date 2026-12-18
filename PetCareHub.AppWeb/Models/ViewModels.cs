@@ -8,6 +8,8 @@ public class HomeViewModel
     public List<ServiceDto> FeaturedServices { get; set; } = new();
     public List<StaffSummaryDto> StaffMembers { get; set; } = new();
     public List<ReviewDto> Reviews { get; set; } = new();
+    public List<PetRoomDto> Rooms { get; set; } = new();
+    public List<ServiceDto> AllServices { get; set; } = new();
     public int TotalServicesCount { get; set; }
     public bool ApiHealthy { get; set; }
     public string ApiBaseUrl { get; set; } = "http://localhost:5201";

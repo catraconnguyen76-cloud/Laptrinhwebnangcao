@@ -14,6 +14,9 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>@(ViewData["Title"] != null ? ViewData["Title"] + " - PetCare Hub" : "PetCare Hub - Chăm sóc Thú cưng Toàn diện")</title>
     <link rel="icon" type="image/svg+xml" href="~/images/logo.svg" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" />
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
 </head>
 <body>
@@ -62,7 +65,7 @@
                         <span class="pch-badge pch-badge-secondary">@currentUser.Role</span>
                     </a>
                     <form method="post" action="/Account/Logout" style="display:inline;">
-                        <button type="submit" class="pch-btn pch-btn-sm pch-btn-danger">Đăng xuất</button>
+                        <button type="submit" class="pch-btn pch-btn-sm pch-btn-ink">Đăng xuất</button>
                     </form>
                 }
             </div>

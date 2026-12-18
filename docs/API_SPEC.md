@@ -346,9 +346,7 @@ All endpoints require `[Authorize]`.
 - **Request Body (`UpdateHealthRecordRequest`):** `{ recordType, title, diagnosis?, treatment?, weightKg?, nextDueDate? }`
 - **Responses:** `200 OK` (`HealthRecordDto`), `400`, `403`, `404`
 
-### `DELETE /api/health-records/{id}`
-- **Auth:** `[Authorize(Roles = "Staff,Admin")]`
-- **Responses:** `204 No Content`, `403`, `404`
+> Hồ sơ sức khỏe là lịch sử y tế nên không có API xóa. Ghi nhầm thì sửa bằng `PUT`.
 
 ---
 
