@@ -7,7 +7,7 @@
 
 <aside class="pch-admin-nav" aria-label="Menu quản trị">
     <div style="padding: 8px 12px 10px; border-bottom: 1px solid var(--pch-border); margin-bottom: 4px;">
-        <div style="font-weight: 800; font-size: 0.98rem;">Khu Vực Quản Trị</div>
+        <div style="font-weight: 800; font-size: 0.98rem;">@(isAdmin ? "Khu Vực Quản Trị" : "Khu Vực Nhân Viên")</div>
         <div style="font-size: 0.8rem; color: var(--pch-text-muted);">@currentUser?.FullName (@UiHelpers.RoleLabel(currentUser?.Role ?? ""))</div>
     </div>
     <a href="/Admin/Dashboard" class="pch-admin-link @(currentAction == "Dashboard" ? "active" : "")">

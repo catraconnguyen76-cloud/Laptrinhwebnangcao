@@ -47,7 +47,7 @@
                     <a href="/Invoices" class="pch-nav-link @(currentController == "Invoices" ? "active" : "")">Hóa đơn</a>
                     @if (isStaffOrAdmin)
                     {
-                        <a href="/Admin/Dashboard" class="pch-nav-link @(currentController == "Admin" ? "active" : "")">Quản trị</a>
+                        <a href="/Admin/Dashboard" class="pch-nav-link @(currentController == "Admin" ? "active" : "")">@(currentUser!.Role == "Admin" ? "Quản trị" : "Khu nhân viên")</a>
                     }
                 }
             </nav>
